@@ -1,0 +1,10 @@
+[Unit]
+Description=Ultron Hello Agent — Hourly Timer
+Requires=ultron-hello.service
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

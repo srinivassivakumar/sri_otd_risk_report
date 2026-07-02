@@ -1,0 +1,8 @@
+# Example crontab entry — runs the hello agent every hour
+# Copy this line into your crontab (`crontab -e`), updating the path.
+
+0 * * * * /path/to/ultron/scripts/run-hello.sh >> /var/log/ultron-hello.log 2>&1
+
+# For systemd, create a timer:
+#   systemctl --user enable ultron-hello.timer
+#   systemctl --user start ultron-hello.timer

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ultron Hello Agent — Scheduled Run
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/ultron
+ExecStart=/path/to/ultron/scripts/run-hello.sh
+EnvironmentFile=/path/to/ultron/.env
+StandardOutput=journal
+StandardError=journal
