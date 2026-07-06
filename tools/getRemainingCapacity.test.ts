@@ -185,7 +185,7 @@ test("plain window with no holidays or unavailability returns full working hours
 	// 2026-07-06 is a Monday. So Mon(6) - Fri(10) = 5 working days.
 	// Each day: 2 shifts × (480 - 30 break) = 900 min = 15 hours
 	// 5 days × 15h = 75 hours
-	expect(result.availableHours).toBe(75);
+	expect(result.remainingAvailableHours).toBe(75);
 });
 
 test("window covering a full holiday day subtracts that day's hours", async () => {
@@ -206,7 +206,7 @@ test("window covering a full holiday day subtracts that day's hours", async () =
 	// Same window but Jul 8 (Wed) is a holiday → lost 15 hours
 	// Mon, Tue, Thu, Fri = 4 days × 15h = 60 hours
 	// Note: Jul 6 is Monday, so Jul 8 is Wednesday.
-	expect(result.availableHours).toBe(60);
+	expect(result.remainingAvailableHours).toBe(60);
 });
 
 test("window with partial-day machine unavailability prorates correctly", async () => {
@@ -234,7 +234,7 @@ test("window with partial-day machine unavailability prorates correctly", async 
 	// If the window is only 4 hours of an 8-hour unavailability day, we subtract 4 hours.
 	// But since the window and unavailability are BOTH covering this day, all hours in the window are lost.
 	// Available hours = 0 (the window is entirely within an unavailability day)
-	expect(result.availableHours).toBe(0);
+	expect(result.remainingAvailableHours).toBe(0);
 });
 
 test("partial-day window overlapping unavailability day returns prorated hours", async () => {
@@ -256,5 +256,24 @@ test("partial-day window overlapping unavailability day returns prorated hours",
 	// Jul 8 (Wed) — machine unavailable: 0h
 	// Jul 9 00:00 is the end of the window, no time included
 	// Total: 15h
-	expect(result.availableHours).toBe(15);
+	expect(result.remainingAvailableHours).toBe(15);
+});
+
+test("result never goes negative when window falls entirely on a non-working day", async () => {
+	mock.module("../db/client.js", () => ({
+		getClient: () => makeMockClient({}),
+	}));
+	const mod = await import("./getRemainingCapacity.js");
+
+	const result = await mod.getRemainingCapacity.run({
+		input: {
+			organizationId: orgId,
+			machineId,
+			fromTime: "2026-07-12T00:00:00Z",
+			toTime: "2026-07-12T12:00:00Z",
+		},
+	});
+
+	// Jul 12 is a Sunday (weekly off) → 0 available hours
+	expect(result.remainingAvailableHours).toBe(0);
 });

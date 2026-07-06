@@ -103,7 +103,7 @@ export const getRemainingCapacity = defineTool({
 		toTime: v.string(),
 	}),
 	output: v.object({
-		availableHours: v.number(),
+		remainingAvailableHours: v.number(),
 	}),
 	async run({ input }) {
 		const sql = getClient();
@@ -113,7 +113,7 @@ export const getRemainingCapacity = defineTool({
 		const windowEnd = new Date(toTime);
 
 		if (windowStart >= windowEnd) {
-			return { availableHours: 0 };
+			return { remainingAvailableHours: 0 };
 		}
 
 		const shifts = (await sql`
@@ -207,6 +207,6 @@ export const getRemainingCapacity = defineTool({
 		}
 
 		const hours = Math.max(0, Math.round((totalMinutes / 60) * 100) / 100);
-		return { availableHours: hours };
+		return { remainingAvailableHours: hours };
 	},
 });
