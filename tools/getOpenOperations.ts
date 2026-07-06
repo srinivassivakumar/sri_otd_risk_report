@@ -1,64 +1,78 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
-import { getDb } from "../db/client";
+import { getDb } from "../db/client.js";
 
-const operationSchema = v.object({
-	id: v.number(),
-	work_order_ref: v.string(),
-	part_no: v.string(),
-	operation_name: v.string(),
-	operation_number: v.number(),
-	target_quantity: v.number(),
-	planned_start_date: v.string(),
-	planned_finish_date: v.string(),
-	assigned_machine_id: v.nullable(v.number()),
-});
+interface OpRow {
+	id: number;
+	work_order_ref: string;
+	part_no: string;
+	operation_name: string;
+	operation_number: number;
+	target_quantity: number;
+	planned_start_date: string;
+	planned_finish_date: string;
+	assigned_machine_id: number | null;
+}
 
 export const getOpenOperations = defineTool({
 	name: "getOpenOperations",
 	description:
-		"Returns active/in-play scheduled operations for a given organization. " +
-		"Includes operations with status 'scheduled' or 'released', plus operations " +
-		"with non-completed production runs. Excludes 'cancelled' and 'completed' operations.",
+		"Returns the list of operations that are still 'in play' for an organization. Includes operations with status 'scheduled' or 'released', and any operation that has a non-completed (active/paused) production run. Never returns operations with status 'cancelled' or 'completed'.",
 	input: v.object({
 		organizationId: v.number(),
 	}),
-	output: v.array(operationSchema),
+	output: v.object({
+		count: v.number(),
+		operations: v.array(
+			v.object({
+				id: v.number(),
+				workOrderRef: v.string(),
+				partNo: v.string(),
+				operationName: v.string(),
+				operationNumber: v.number(),
+				targetQuantity: v.number(),
+				plannedStartDate: v.string(),
+				plannedFinishDate: v.string(),
+				assignedMachineId: v.nullable(v.number()),
+			}),
+		),
+	}),
 	async run({ input }) {
-		const rows = await getDb()`
-      SELECT so.id,
-             so.work_order_ref,
-             so.part_no,
-             so.operation_name,
-             so.operation_number,
-             so.target_quantity,
-             so.planned_start_date,
-             so.planned_finish_date,
-             so.assigned_machine_id
-      FROM public.scheduled_operations so
+		const sql = getDb();
+
+		const rows = (await sql`
+      SELECT
+        so.id,
+        so.work_order_ref,
+        so.part_no,
+        so.operation_name,
+        so.operation_number,
+        so.target_quantity,
+        so.planned_start_date,
+        so.planned_finish_date,
+        so.assigned_machine_id
+      FROM scheduled_operations so
+      LEFT JOIN production_runs pr
+        ON so.id = pr.scheduled_operation_id
+        AND pr.status IN ('active', 'paused')
       WHERE so.organization_id = ${input.organizationId}
         AND so.status NOT IN ('cancelled', 'completed')
-        AND (
-          so.status IN ('scheduled', 'released')
-          OR EXISTS (
-            SELECT 1
-            FROM public.production_runs pr
-            WHERE pr.scheduled_operation_id = so.id
-              AND pr.status != 'completed'
-          )
-        )
-    `;
+        AND (so.status IN ('scheduled', 'released') OR pr.id IS NOT NULL)
+      ORDER BY so.planned_finish_date ASC
+    `) as unknown as OpRow[];
 
-		return rows.map((row: Record<string, unknown>) => ({
-			...row,
-			planned_start_date:
-				row.planned_start_date instanceof Date
-					? (row.planned_start_date as Date).toISOString()
-					: String(row.planned_start_date),
-			planned_finish_date:
-				row.planned_finish_date instanceof Date
-					? (row.planned_finish_date as Date).toISOString()
-					: String(row.planned_finish_date),
+		const operations = rows.map((r) => ({
+			id: r.id,
+			workOrderRef: r.work_order_ref,
+			partNo: r.part_no,
+			operationName: r.operation_name,
+			operationNumber: r.operation_number,
+			targetQuantity: r.target_quantity,
+			plannedStartDate: new Date(r.planned_start_date).toISOString(),
+			plannedFinishDate: new Date(r.planned_finish_date).toISOString(),
+			assignedMachineId: r.assigned_machine_id,
 		}));
+
+		return { count: operations.length, operations };
 	},
 });
