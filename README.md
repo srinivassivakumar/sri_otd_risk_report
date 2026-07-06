@@ -87,13 +87,22 @@ systemctl --user daemon-reload
 systemctl --user enable --now ultron-hello.timer
 ```
 
-## Lint & Type Check
+## Code Quality
+
+Biome is the project linter and formatter. TypeScript still handles typechecking.
 
 ```bash
 bun run lint
+bun run format:check
+bun run format
 bun run typecheck
 ```
 
+Use `bun run format` to update files in place before committing. `bun run lint` reports
+Biome lint violations, and `bun run format:check` fails when tracked files are not formatted.
+
 ## CI
 
-Minimal CI runs lint + typecheck on push/PR to `main` via GitHub Actions (`.github/workflows/ci.yml`).
+CI runs `bun run lint`, `bun run format:check`, and `bun run typecheck` on push/PR to
+`main` via GitHub Actions (`.github/workflows/ci.yml`). Any lint, formatting, or type error
+fails the build.
