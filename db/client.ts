@@ -1,8 +1,17 @@
 import type { SQL } from "bun";
-import { env } from "../env.js";
 
 function buildUrl(): string {
-	return `postgres://${encodeURIComponent(env.PGUSER)}:${encodeURIComponent(env.PGPASSWORD)}@${env.PGHOST}:${env.PGPORT}/${env.PGDATABASE}?sslmode=${env.PGSSLMODE}`;
+	const url = process.env.DATABASE_URL;
+	if (url) return url;
+
+	const host = process.env.PGHOST ?? "localhost";
+	const port = process.env.PGPORT ?? "5432";
+	const user = process.env.PGUSER ?? "postgres";
+	const password = process.env.PGPASSWORD ?? "";
+	const database = process.env.PGDATABASE ?? "postgres";
+	const sslmode = process.env.PGSSLMODE ?? "disable";
+
+	return `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${database}?sslmode=${sslmode}`;
 }
 
 let _db: SQL | null = null;

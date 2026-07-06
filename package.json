@@ -9,7 +9,7 @@
 		"format:check": "biome format .",
 		"typecheck": "tsc --noEmit",
 		"run:hello": "bunx flue run hello --input '{\"message\":\"Scheduled greeting\"}'",
-		"check:db": "bun run db/client.ts",
+"check:db": "bun run db/client.ts",
 		"test": "bun test"
 	},
 	"devDependencies": {

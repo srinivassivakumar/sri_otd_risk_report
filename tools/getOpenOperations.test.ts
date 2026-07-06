@@ -1,16 +1,13 @@
-process.env.DATABASE_URL =
-	process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/ultron_test";
+process.env.DATABASE_URL = process.env.DATABASE_URL ?? "postgres://sri@localhost:5433/ultron_test";
+process.env.PGDATABASE = "ultron_test";
+process.env.PGPASSWORD = "";
 
 import { test, expect, beforeAll, beforeEach, afterAll } from "bun:test";
-import { getSql } from "../db";
+import { getDb } from "../db/client";
 import { getOpenOperations } from "./getOpenOperations";
 
-let sql: ReturnType<typeof getSql>;
-
 beforeAll(async () => {
-	sql = getSql();
-
-	await sql.unsafe(`
+	await getDb().unsafe(`
     CREATE TABLE IF NOT EXISTS public.scheduled_operations (
       id SERIAL PRIMARY KEY,
       work_order_ref TEXT NOT NULL,
@@ -34,7 +31,7 @@ beforeAll(async () => {
     )
   `);
 
-	await sql.unsafe(`
+	await getDb().unsafe(`
     CREATE TABLE IF NOT EXISTS public.production_runs (
       id SERIAL PRIMARY KEY,
       scheduled_operation_id INTEGER NOT NULL,
@@ -53,11 +50,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-	await sql.unsafe("TRUNCATE TABLE public.scheduled_operations RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.scheduled_operations RESTART IDENTITY CASCADE");
 
 	const baseDate = "2026-07-06T00:00:00.000Z";
 
-	const ops = (await sql.unsafe(
+	const ops = (await getDb().unsafe(
 		`
     INSERT INTO public.scheduled_operations
       (work_order_ref, part_no, operation_name, operation_number, target_quantity,
@@ -104,7 +101,7 @@ beforeEach(async () => {
 		throw new Error("Fixture seeding failed: missing operation IDs");
 	}
 
-	await sql.unsafe(
+	await getDb().unsafe(
 		`
     INSERT INTO public.production_runs
       (scheduled_operation_id, actual_start_time, quantity_produced, status,
@@ -118,7 +115,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-	await sql
+	await getDb()
 		.unsafe("TRUNCATE TABLE public.scheduled_operations RESTART IDENTITY CASCADE")
 		.catch(() => {});
 });

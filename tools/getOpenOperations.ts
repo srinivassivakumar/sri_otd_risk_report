@@ -1,6 +1,6 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
-import { getSql } from "../db";
+import { getDb } from "../db/client";
 
 const operationSchema = v.object({
 	id: v.number(),
@@ -25,9 +25,7 @@ export const getOpenOperations = defineTool({
 	}),
 	output: v.array(operationSchema),
 	async run({ input }) {
-		const sql = getSql();
-
-		const rows = await sql`
+		const rows = await getDb()`
       SELECT so.id,
              so.work_order_ref,
              so.part_no,
