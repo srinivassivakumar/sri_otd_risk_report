@@ -1,0 +1,15 @@
+import * as v from "valibot";
+
+export const env = v.parse(
+	v.object({
+		PGHOST: v.pipe(v.string(), v.minLength(1)),
+		PGPORT: v.pipe(v.string(), v.minLength(1)),
+		PGUSER: v.pipe(v.string(), v.minLength(1)),
+		PGPASSWORD: v.pipe(v.string(), v.minLength(1)),
+		PGDATABASE: v.pipe(v.string(), v.minLength(1)),
+		PGSSLMODE: v.optional(v.string(), "disable"),
+		OPENROUTER_API_KEY: v.pipe(v.string(), v.minLength(1)),
+		OPENROUTER_MODEL: v.pipe(v.string(), v.minLength(1)),
+	}),
+	process.env,
+);
