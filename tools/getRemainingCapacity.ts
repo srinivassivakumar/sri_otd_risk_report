@@ -1,6 +1,6 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
-import { getClient } from "../db/client.js";
+import { getDb } from "../db/client.js";
 
 interface ShiftRow {
 	id: number;
@@ -106,7 +106,7 @@ export const getRemainingCapacity = defineTool({
 		remainingAvailableHours: v.number(),
 	}),
 	async run({ input }) {
-		const sql = getClient();
+		const sql = getDb();
 		const { organizationId, machineId, fromTime, toTime } = input;
 
 		const windowStart = new Date(fromTime);

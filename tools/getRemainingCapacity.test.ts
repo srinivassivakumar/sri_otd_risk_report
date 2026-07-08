@@ -91,7 +91,7 @@ test("computeShiftMinutesForDay respects window bounds", () => {
 
 // ── Tool tests (with mocked DB) ──
 
-import type { SqlClient } from "../db/client.js";
+import type { SQL } from "bun";
 
 const orgId = 42;
 const machineId = 7;
@@ -130,7 +130,7 @@ function _createEmptyBreakRows() {
 
 function makeMockClient(
 	opts: { hasHolidays?: boolean; hasUnavailability?: boolean; unavailabilityDate?: string } = {},
-): SqlClient {
+): SQL {
 	const holidayDateStr = "2026-07-08";
 	const unavailabilityDate = opts.unavailabilityDate ?? "2026-07-08";
 
@@ -158,14 +158,14 @@ function makeMockClient(
 			);
 		}
 		return Promise.resolve([]);
-	}) as unknown as SqlClient;
+	}) as unknown as SQL;
 }
 
 // Each test sets up its own mock and re-imports the tool.
 
 test("plain window with no holidays or unavailability returns full working hours", async () => {
 	mock.module("../db/client.js", () => ({
-		getClient: () => makeMockClient({}),
+		getDb: () => makeMockClient({}),
 	}));
 	const mod = await import("./getRemainingCapacity.js");
 
@@ -190,7 +190,7 @@ test("plain window with no holidays or unavailability returns full working hours
 
 test("window covering a full holiday day subtracts that day's hours", async () => {
 	mock.module("../db/client.js", () => ({
-		getClient: () => makeMockClient({ hasHolidays: true }),
+		getDb: () => makeMockClient({ hasHolidays: true }),
 	}));
 	const mod = await import("./getRemainingCapacity.js");
 
@@ -211,7 +211,7 @@ test("window covering a full holiday day subtracts that day's hours", async () =
 
 test("window with partial-day machine unavailability prorates correctly", async () => {
 	mock.module("../db/client.js", () => ({
-		getClient: () => makeMockClient({ hasUnavailability: true }),
+		getDb: () => makeMockClient({ hasUnavailability: true }),
 	}));
 	const mod = await import("./getRemainingCapacity.js");
 
@@ -239,7 +239,7 @@ test("window with partial-day machine unavailability prorates correctly", async 
 
 test("partial-day window overlapping unavailability day returns prorated hours", async () => {
 	mock.module("../db/client.js", () => ({
-		getClient: () => makeMockClient({ hasUnavailability: true }),
+		getDb: () => makeMockClient({ hasUnavailability: true }),
 	}));
 	const mod = await import("./getRemainingCapacity.js");
 
@@ -261,7 +261,7 @@ test("partial-day window overlapping unavailability day returns prorated hours",
 
 test("result never goes negative when window falls entirely on a non-working day", async () => {
 	mock.module("../db/client.js", () => ({
-		getClient: () => makeMockClient({}),
+		getDb: () => makeMockClient({}),
 	}));
 	const mod = await import("./getRemainingCapacity.js");
 

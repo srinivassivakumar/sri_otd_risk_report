@@ -7,17 +7,11 @@ function buildUrl(): string {
 
 let _db: SQL | null = null;
 
-export type SqlClient = SQL;
-
 export function getDb(): SQL {
 	if (!_db) {
 		_db = new Bun.SQL(buildUrl());
 	}
 	return _db;
-}
-
-export function getClient(): SqlClient {
-	return getDb();
 }
 
 if (import.meta.main) {
