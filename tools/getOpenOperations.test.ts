@@ -1,7 +1,3 @@
-process.env.DATABASE_URL = process.env.DATABASE_URL ?? "postgres://sri@localhost:5433/ultron_test";
-process.env.PGDATABASE = "ultron_test";
-process.env.PGPASSWORD = "";
-
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { getDb } from "../db/client";
 import { seedFixtures } from "./fixtures/seed";
