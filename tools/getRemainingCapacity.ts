@@ -24,11 +24,11 @@ interface WeekdayRow {
 }
 
 interface HolidayRow {
-	date: string;
+	date: string | Date;
 }
 
 interface UnavailabilityRow {
-	unavailable_date: string;
+	unavailable_date: string | Date;
 }
 
 // ── Pure helpers (unit-testable without a database) ──
@@ -45,6 +45,13 @@ export function overlapMinutes(aStart: Date, aEnd: Date, bStart: Date, bEnd: Dat
 
 function dateStr(d: Date): string {
 	return d.toISOString().slice(0, 10);
+}
+
+function dbDateStr(value: string | Date): string {
+	if (value instanceof Date) {
+		return dateStr(value);
+	}
+	return value;
 }
 
 function parseLocalTime(date: Date, timeLocal: string): Date {
@@ -164,7 +171,7 @@ export const getRemainingCapacity = defineTool({
         SELECT date FROM holiday_dates WHERE calendar_id = ${cal.id}
       `) as unknown as HolidayRow[];
 			for (const r of rows) {
-				holidays.add(r.date);
+				holidays.add(dbDateStr(r.date));
 			}
 		}
 
@@ -178,7 +185,7 @@ export const getRemainingCapacity = defineTool({
     `) as unknown as UnavailabilityRow[];
 
 		for (const r of rawRows) {
-			unavailabilityDates.add(r.unavailable_date);
+			unavailabilityDates.add(dbDateStr(r.unavailable_date));
 		}
 
 		let totalMinutes = 0;

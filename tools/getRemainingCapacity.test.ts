@@ -1,7 +1,10 @@
-import { test, expect, mock } from "bun:test";
-import { overlapMinutes, computeShiftMinutesForDay } from "./getRemainingCapacity.js";
-
-// ── Pure function tests ──
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { getDb } from "../db/client.js";
+import {
+	overlapMinutes,
+	computeShiftMinutesForDay,
+	getRemainingCapacity,
+} from "./getRemainingCapacity.js";
 
 test("overlapMinutes returns full overlap when ranges are identical", () => {
 	const a = new Date("2026-07-01T08:00:00Z");
@@ -89,87 +92,148 @@ test("computeShiftMinutesForDay respects window bounds", () => {
 	expect(result).toBe(120);
 });
 
-// ── Tool tests (with mocked DB) ──
+let orgId: number;
+let machineId: number;
 
-import type { SQL } from "bun";
-
-const orgId = 42;
-const machineId = 7;
-
-function createShiftRows() {
-	return [
-		{
-			id: 1,
-			name: "Morning Shift",
-			start_local: "08:00:00",
-			duration_minutes: 480,
-		},
-		{
-			id: 2,
-			name: "Evening Shift",
-			start_local: "16:00:00",
-			duration_minutes: 480,
-		},
-	];
+async function truncateCapacityTables() {
+	await getDb().unsafe("TRUNCATE TABLE public.machine_unavailabilities RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.holiday_dates RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.weekly_off_rules RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.holiday_calendars RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.shift_breaks RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.shifts RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.machines RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.organizations RESTART IDENTITY CASCADE");
 }
 
-function createBreakRows() {
-	return [
-		{ shift_id: 1, start_minutes_from_shift_start: 240, duration_minutes: 30 },
-		{ shift_id: 2, start_minutes_from_shift_start: 240, duration_minutes: 30 },
-	];
+async function seedCapacityFixtures(
+	options: { hasHoliday?: boolean; hasUnavailability?: boolean } = {},
+) {
+	const [organization] = (await getDb()`
+		INSERT INTO public.organizations (name, slug)
+		VALUES ('Capacity Test Organization', 'capacity-test')
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!organization) {
+		throw new Error("Fixture setup failed: organization not created");
+	}
+
+	const [machine] = (await getDb()`
+		INSERT INTO public.machines (
+			name,
+			ip_address,
+			controller_type,
+			machine_model,
+			category,
+			organization_id
+		)
+		VALUES (
+			'Capacity Machine',
+			'10.0.0.7',
+			'Fanuc',
+			'VMC-500',
+			'Milling',
+			${organization.id}
+		)
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!machine) {
+		throw new Error("Fixture setup failed: machine not created");
+	}
+
+	orgId = organization.id;
+	machineId = machine.id;
+
+	const [morningShift] = (await getDb()`
+		INSERT INTO public.shifts (name, start_local, duration_minutes, organization_id)
+		VALUES ('Morning Shift', '08:00:00', 480, ${orgId})
+		RETURNING id
+	`) as { id: number }[];
+
+	const [eveningShift] = (await getDb()`
+		INSERT INTO public.shifts (name, start_local, duration_minutes, organization_id)
+		VALUES ('Evening Shift', '16:00:00', 480, ${orgId})
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!morningShift || !eveningShift) {
+		throw new Error("Fixture setup failed: shifts not created");
+	}
+
+	await getDb()`
+		INSERT INTO public.shift_breaks (
+			break_name,
+			start_minutes_from_shift_start,
+			duration_minutes,
+			is_mandatory,
+			break_order,
+			shift_id,
+			organization_id
+		)
+		VALUES
+			('Morning Break', 240, 30, true, 1, ${morningShift.id}, ${orgId}),
+			('Evening Break', 240, 30, true, 1, ${eveningShift.id}, ${orgId})
+	`;
+
+	const [calendar] = (await getDb()`
+		INSERT INTO public.holiday_calendars (
+			name,
+			timezone,
+			effective_from,
+			effective_to,
+			organization_id
+		)
+		VALUES ('Capacity Calendar', 'UTC', '2026-01-01', '2026-12-31', ${orgId})
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!calendar) {
+		throw new Error("Fixture setup failed: calendar not created");
+	}
+
+	await getDb()`
+		INSERT INTO public.weekly_off_rules (weekday, calendar_id)
+		VALUES (0, ${calendar.id})
+	`;
+
+	if (options.hasHoliday) {
+		await getDb()`
+			INSERT INTO public.holiday_dates (name, date, calendar_id)
+			VALUES ('Capacity Holiday', '2026-07-08', ${calendar.id})
+		`;
+	}
+
+	if (options.hasUnavailability) {
+		await getDb()`
+			INSERT INTO public.machine_unavailabilities (
+				organization_id,
+				machine_id,
+				unavailable_date,
+				reason
+			)
+			VALUES (${orgId}, ${machineId}, '2026-07-08', 'Maintenance')
+		`;
+	}
 }
 
-function _createEmptyBreakRows() {
-	return [] as Array<{
-		shift_id: number;
-		start_minutes_from_shift_start: number;
-		duration_minutes: number;
-	}>;
-}
+beforeAll(async () => {
+	await getDb().unsafe(await Bun.file("tools/fixtures/schema.sql").text());
+});
 
-function makeMockClient(
-	opts: { hasHolidays?: boolean; hasUnavailability?: boolean; unavailabilityDate?: string } = {},
-): SQL {
-	const holidayDateStr = "2026-07-08";
-	const unavailabilityDate = opts.unavailabilityDate ?? "2026-07-08";
+beforeEach(async () => {
+	await truncateCapacityTables();
+});
 
-	return ((_strings: TemplateStringsArray, ..._values: unknown[]) => {
-		const sql = _strings.join("");
-
-		if (sql.includes("FROM shifts")) {
-			return Promise.resolve(createShiftRows());
-		}
-		if (sql.includes("FROM shift_breaks")) {
-			return Promise.resolve(createBreakRows());
-		}
-		if (sql.includes("FROM holiday_calendars")) {
-			return Promise.resolve([{ id: 1 }]);
-		}
-		if (sql.includes("FROM weekly_off_rules")) {
-			return Promise.resolve([{ weekday: 0 }]);
-		}
-		if (sql.includes("FROM holiday_dates")) {
-			return Promise.resolve(opts.hasHolidays ? [{ date: holidayDateStr }] : []);
-		}
-		if (sql.includes("FROM machine_unavailabilities")) {
-			return Promise.resolve(
-				opts.hasUnavailability ? [{ unavailable_date: unavailabilityDate }] : [],
-			);
-		}
-		return Promise.resolve([]);
-	}) as unknown as SQL;
-}
-
-// Each test sets up its own mock and re-imports the tool.
+afterAll(async () => {
+	await truncateCapacityTables().catch(() => {});
+});
 
 test("plain window with no holidays or unavailability returns full working hours", async () => {
-	mock.module("../db/client.js", () => ({
-		getDb: () => makeMockClient({}),
-	}));
-	const mod = await import("./getRemainingCapacity.js");
+	await seedCapacityFixtures();
 
-	const result = await mod.getRemainingCapacity.run({
+	const result = await getRemainingCapacity.run({
 		input: {
 			organizationId: orgId,
 			machineId,
@@ -178,23 +242,13 @@ test("plain window with no holidays or unavailability returns full working hours
 		},
 	});
 
-	// Jul 6 (Mon) - Jul 10 (Fri): 5 weekdays. Sunday Jul 12 is out of range.
-	// Window: Mon-Sat (Jul 6-11), but Jul 11 (Sat) is covered from 00:00 to 00:00 = 0 minutes.
-	// Only Mon-Fri have work. Sunday (Jul 12) is past the window end.
-	// Wait - Jul 6 is a Monday? Let me check.
-	// 2026-07-06 is a Monday. So Mon(6) - Fri(10) = 5 working days.
-	// Each day: 2 shifts × (480 - 30 break) = 900 min = 15 hours
-	// 5 days × 15h = 75 hours
 	expect(result.remainingAvailableHours).toBe(75);
 });
 
 test("window covering a full holiday day subtracts that day's hours", async () => {
-	mock.module("../db/client.js", () => ({
-		getDb: () => makeMockClient({ hasHolidays: true }),
-	}));
-	const mod = await import("./getRemainingCapacity.js");
+	await seedCapacityFixtures({ hasHoliday: true });
 
-	const result = await mod.getRemainingCapacity.run({
+	const result = await getRemainingCapacity.run({
 		input: {
 			organizationId: orgId,
 			machineId,
@@ -203,19 +257,13 @@ test("window covering a full holiday day subtracts that day's hours", async () =
 		},
 	});
 
-	// Same window but Jul 8 (Wed) is a holiday → lost 15 hours
-	// Mon, Tue, Thu, Fri = 4 days × 15h = 60 hours
-	// Note: Jul 6 is Monday, so Jul 8 is Wednesday.
 	expect(result.remainingAvailableHours).toBe(60);
 });
 
 test("window with partial-day machine unavailability prorates correctly", async () => {
-	mock.module("../db/client.js", () => ({
-		getDb: () => makeMockClient({ hasUnavailability: true }),
-	}));
-	const mod = await import("./getRemainingCapacity.js");
+	await seedCapacityFixtures({ hasUnavailability: true });
 
-	const result = await mod.getRemainingCapacity.run({
+	const result = await getRemainingCapacity.run({
 		input: {
 			organizationId: orgId,
 			machineId,
@@ -224,26 +272,13 @@ test("window with partial-day machine unavailability prorates correctly", async 
 		},
 	});
 
-	// Jul 8 is a workday but machine is unavailable.
-	// Wait - the unavailability makes the whole day unavailable? Or do we prorate?
-	// The spec says "partial overlaps prorated, not all-or-nothing".
-	// If the window is 00:00-12:00 on Jul 8 and the machine is unavailable on Jul 8,
-	// we lose the working hours that fall within 00:00-12:00 on that day.
-	// But the machine is unavailable ALL DAY. So we lose ALL working hours.
-	// Actually, the "proration" is about the window not covering the full day.
-	// If the window is only 4 hours of an 8-hour unavailability day, we subtract 4 hours.
-	// But since the window and unavailability are BOTH covering this day, all hours in the window are lost.
-	// Available hours = 0 (the window is entirely within an unavailability day)
 	expect(result.remainingAvailableHours).toBe(0);
 });
 
 test("partial-day window overlapping unavailability day returns prorated hours", async () => {
-	mock.module("../db/client.js", () => ({
-		getDb: () => makeMockClient({ hasUnavailability: true }),
-	}));
-	const mod = await import("./getRemainingCapacity.js");
+	await seedCapacityFixtures({ hasUnavailability: true });
 
-	const result = await mod.getRemainingCapacity.run({
+	const result = await getRemainingCapacity.run({
 		input: {
 			organizationId: orgId,
 			machineId,
@@ -252,20 +287,13 @@ test("partial-day window overlapping unavailability day returns prorated hours",
 		},
 	});
 
-	// Jul 7 (Tue) — working day: 15h
-	// Jul 8 (Wed) — machine unavailable: 0h
-	// Jul 9 00:00 is the end of the window, no time included
-	// Total: 15h
 	expect(result.remainingAvailableHours).toBe(15);
 });
 
 test("result never goes negative when window falls entirely on a non-working day", async () => {
-	mock.module("../db/client.js", () => ({
-		getDb: () => makeMockClient({}),
-	}));
-	const mod = await import("./getRemainingCapacity.js");
+	await seedCapacityFixtures();
 
-	const result = await mod.getRemainingCapacity.run({
+	const result = await getRemainingCapacity.run({
 		input: {
 			organizationId: orgId,
 			machineId,
@@ -274,6 +302,5 @@ test("result never goes negative when window falls entirely on a non-working day
 		},
 	});
 
-	// Jul 12 is a Sunday (weekly off) → 0 available hours
 	expect(result.remainingAvailableHours).toBe(0);
 });
