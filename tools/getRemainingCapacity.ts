@@ -31,8 +31,6 @@ interface UnavailabilityRow {
 	unavailable_date: string | Date;
 }
 
-// ── Pure helpers (unit-testable without a database) ──
-
 export function minutesBetween(a: Date, b: Date): number {
 	return (b.getTime() - a.getTime()) / 60000;
 }
@@ -96,8 +94,6 @@ export function computeShiftMinutesForDay(
 
 	return total;
 }
-
-// ── Tool ──
 
 export const getRemainingCapacity = defineTool({
 	name: "getRemainingCapacity",
