@@ -1,5 +1,50 @@
+DROP TABLE IF EXISTS public.machine_unavailabilities;
+DROP TABLE IF EXISTS public.holiday_dates;
+DROP TABLE IF EXISTS public.weekly_off_rules;
+DROP TABLE IF EXISTS public.holiday_calendars;
+DROP TABLE IF EXISTS public.shift_breaks;
+DROP TABLE IF EXISTS public.shifts;
 DROP TABLE IF EXISTS public.production_runs;
 DROP TABLE IF EXISTS public.scheduled_operations;
+DROP TABLE IF EXISTS public.machines;
+DROP TABLE IF EXISTS public.organizations;
+
+CREATE TABLE IF NOT EXISTS public.organizations (
+	id SERIAL PRIMARY KEY,
+	name VARCHAR(255) NOT NULL,
+	logo_url TEXT,
+	slug TEXT NOT NULL,
+	settings JSONB,
+	active BOOLEAN NOT NULL DEFAULT true,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS organizations_slug_unique
+	ON public.organizations (slug);
+
+CREATE TABLE IF NOT EXISTS public.machines (
+	id SERIAL PRIMARY KEY,
+	name TEXT NOT NULL,
+	ip_address TEXT NOT NULL,
+	controller_type TEXT NOT NULL,
+	machine_model TEXT NOT NULL,
+	category TEXT NOT NULL,
+	price_per_hour NUMERIC,
+	zone_id INTEGER,
+	organization_id INTEGER NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_machines_organization_id
+	ON public.machines (organization_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS machines_name_organization_unique
+	ON public.machines (name, organization_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS machines_ip_address_organization_unique
+	ON public.machines (ip_address, organization_id);
 
 CREATE TABLE IF NOT EXISTS public.scheduled_operations (
 	id SERIAL PRIMARY KEY,
@@ -74,3 +119,97 @@ CREATE INDEX IF NOT EXISTS idx_production_runs_scheduled_operation_id
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_production_run
 	ON public.production_runs (scheduled_operation_id, organization_id)
 	WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS public.shifts (
+	id SERIAL PRIMARY KEY,
+	name TEXT NOT NULL,
+	start_local TIME NOT NULL,
+	duration_minutes INTEGER NOT NULL,
+	is_active BOOLEAN NOT NULL DEFAULT true,
+	organization_id INTEGER NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_shifts_organization_id
+	ON public.shifts (organization_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_organization_name
+	ON public.shifts (organization_id, name);
+
+CREATE TABLE IF NOT EXISTS public.shift_breaks (
+	id SERIAL PRIMARY KEY,
+	break_name TEXT NOT NULL,
+	start_minutes_from_shift_start INTEGER NOT NULL,
+	duration_minutes INTEGER NOT NULL,
+	is_mandatory BOOLEAN NOT NULL DEFAULT false,
+	break_order INTEGER NOT NULL,
+	shift_id INTEGER NOT NULL,
+	organization_id INTEGER NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_shift_breaks_organization_id
+	ON public.shift_breaks (organization_id);
+
+CREATE TABLE IF NOT EXISTS public.holiday_calendars (
+	id SERIAL PRIMARY KEY,
+	name VARCHAR(255) NOT NULL,
+	timezone VARCHAR(64) NOT NULL,
+	effective_from DATE NOT NULL,
+	effective_to DATE NOT NULL,
+	organization_id INTEGER NOT NULL,
+	deleted_at TIMESTAMP,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS name_unique
+	ON public.holiday_calendars (organization_id, name);
+
+CREATE TABLE IF NOT EXISTS public.weekly_off_rules (
+	id SERIAL PRIMARY KEY,
+	weekday INTEGER NOT NULL,
+	calendar_id INTEGER NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS weekly_off_unique
+	ON public.weekly_off_rules (calendar_id, weekday);
+
+CREATE TABLE IF NOT EXISTS public.holiday_dates (
+	id SERIAL PRIMARY KEY,
+	name VARCHAR(255) NOT NULL,
+	date DATE NOT NULL,
+	calendar_id INTEGER NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS holiday_date_unique
+	ON public.holiday_dates (calendar_id, date);
+
+CREATE TABLE IF NOT EXISTS public.machine_unavailabilities (
+	id SERIAL PRIMARY KEY,
+	organization_id INTEGER NOT NULL,
+	machine_id INTEGER NOT NULL,
+	unavailable_date DATE NOT NULL,
+	reason TEXT,
+	created_by_user_id TEXT,
+	created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS machine_unavailability_machine_date_unique
+	ON public.machine_unavailabilities (machine_id, unavailable_date);
+
+CREATE INDEX IF NOT EXISTS idx_machine_unavailabilities_org_id
+	ON public.machine_unavailabilities (organization_id);
+
+CREATE INDEX IF NOT EXISTS idx_machine_unavailabilities_machine_id
+	ON public.machine_unavailabilities (machine_id);
+
+CREATE INDEX IF NOT EXISTS idx_machine_unavailabilities_date
+	ON public.machine_unavailabilities (unavailable_date);

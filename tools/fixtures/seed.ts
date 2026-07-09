@@ -19,6 +19,12 @@ type SeedOverrides = {
 
 type SeededIds = Record<string, number>;
 
+type CapacitySeededIds = {
+	orgId: number;
+	machineId: number;
+	calendarId: number;
+};
+
 const defaultOperations: OperationSeed[] = [
 	{
 		key: "op1",
@@ -159,4 +165,125 @@ export async function seedFixtures(db: SQL, overrides: SeedOverrides = {}): Prom
 	}
 
 	return ids;
+}
+
+export async function seedCapacityFixtures(db: SQL): Promise<CapacitySeededIds> {
+	const [organization] = (await db`
+		INSERT INTO public.organizations (name, slug)
+		VALUES ('Capacity Test Organization', 'capacity-test')
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!organization) {
+		throw new Error("Fixture seeding failed: organization not created");
+	}
+
+	const [machine] = (await db`
+		INSERT INTO public.machines (
+			name,
+			ip_address,
+			controller_type,
+			machine_model,
+			category,
+			organization_id
+		)
+		VALUES (
+			'Capacity Machine',
+			'10.0.0.7',
+			'Fanuc',
+			'VMC-500',
+			'Milling',
+			${organization.id}
+		)
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!machine) {
+		throw new Error("Fixture seeding failed: machine not created");
+	}
+
+	const [morningShift] = (await db`
+		INSERT INTO public.shifts (name, start_local, duration_minutes, organization_id)
+		VALUES ('Morning Shift', '08:00:00', 480, ${organization.id})
+		RETURNING id
+	`) as { id: number }[];
+
+	const [eveningShift] = (await db`
+		INSERT INTO public.shifts (name, start_local, duration_minutes, organization_id)
+		VALUES ('Evening Shift', '16:00:00', 480, ${organization.id})
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!morningShift || !eveningShift) {
+		throw new Error("Fixture seeding failed: shifts not created");
+	}
+
+	await db`
+		INSERT INTO public.shift_breaks (
+			break_name,
+			start_minutes_from_shift_start,
+			duration_minutes,
+			is_mandatory,
+			break_order,
+			shift_id,
+			organization_id
+		)
+		VALUES
+			('Morning Break', 240, 30, true, 1, ${morningShift.id}, ${organization.id}),
+			('Evening Break', 240, 30, true, 1, ${eveningShift.id}, ${organization.id})
+	`;
+
+	const [calendar] = (await db`
+		INSERT INTO public.holiday_calendars (
+			name,
+			timezone,
+			effective_from,
+			effective_to,
+			organization_id
+		)
+		VALUES ('Capacity Calendar', 'UTC', '2026-01-01', '2026-12-31', ${organization.id})
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!calendar) {
+		throw new Error("Fixture seeding failed: calendar not created");
+	}
+
+	await db`
+		INSERT INTO public.weekly_off_rules (weekday, calendar_id)
+		VALUES (0, ${calendar.id})
+	`;
+
+	return {
+		orgId: organization.id,
+		machineId: machine.id,
+		calendarId: calendar.id,
+	};
+}
+
+export async function seedCapacityHoliday(db: SQL, calendarId: number): Promise<void> {
+	await db`
+		INSERT INTO public.holiday_dates (name, date, calendar_id)
+		VALUES ('Capacity Holiday', '2026-07-08', ${calendarId})
+	`;
+}
+
+export async function seedMachineUnavailability(
+	db: SQL,
+	options: { organizationId: number; machineId: number; unavailableDate: string; reason: string },
+): Promise<void> {
+	await db`
+		INSERT INTO public.machine_unavailabilities (
+			organization_id,
+			machine_id,
+			unavailable_date,
+			reason
+		)
+		VALUES (
+			${options.organizationId},
+			${options.machineId},
+			${options.unavailableDate},
+			${options.reason}
+		)
+	`;
 }

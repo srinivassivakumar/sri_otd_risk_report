@@ -19,8 +19,8 @@ afterAll(async () => {
 });
 
 async function getRefs(orgId: number): Promise<string[]> {
-	const rows = await getOpenOperations.run({ input: { organizationId: orgId } });
-	return (rows as { work_order_ref: string }[]).map((r) => r.work_order_ref);
+	const result = await getOpenOperations.run({ input: { organizationId: orgId } });
+	return result.operations.map((operation) => operation.workOrderRef);
 }
 
 test("applies open operation inclusion rules", async () => {
@@ -41,36 +41,38 @@ test("applies open operation inclusion rules", async () => {
 	}
 });
 
-test("returned rows contain required fields", async () => {
-	const rows = (await getOpenOperations.run({ input: { organizationId: 1 } })) as Record<
-		string,
-		unknown
-	>[];
+test("returned operations contain required fields", async () => {
+	const result = await getOpenOperations.run({ input: { organizationId: 1 } });
 
-	expect(rows.length).toBeGreaterThan(0);
+	expect(result.count).toBe(3);
+	expect(result.operations.length).toBe(3);
 
-	const typedFields = [
-		["id", "number"],
-		["work_order_ref", "string"],
-		["part_no", "string"],
-		["operation_name", "string"],
-		["operation_number", "number"],
-		["target_quantity", "number"],
-	] as const;
-	const nullableFields = ["planned_start_date", "planned_finish_date", "assigned_machine_id"];
-
-	for (const row of rows) {
-		for (const [field, type] of typedFields) {
-			expect(row).toHaveProperty(field);
-			expect(typeof row[field]).toBe(type);
-		}
-		for (const field of nullableFields) {
-			expect(row).toHaveProperty(field);
-		}
+	for (const operation of result.operations) {
+		expect(operation).toHaveProperty("id");
+		expect(typeof operation.id).toBe("number");
+		expect(operation).toHaveProperty("workOrderRef");
+		expect(typeof operation.workOrderRef).toBe("string");
+		expect(operation).toHaveProperty("partNo");
+		expect(typeof operation.partNo).toBe("string");
+		expect(operation).toHaveProperty("operationName");
+		expect(typeof operation.operationName).toBe("string");
+		expect(operation).toHaveProperty("operationNumber");
+		expect(typeof operation.operationNumber).toBe("number");
+		expect(operation).toHaveProperty("targetQuantity");
+		expect(typeof operation.targetQuantity).toBe("number");
+		expect(operation).toHaveProperty("plannedStartDate");
+		expect(typeof operation.plannedStartDate).toBe("string");
+		expect(operation).toHaveProperty("plannedFinishDate");
+		expect(typeof operation.plannedFinishDate).toBe("string");
+		expect(operation).toHaveProperty("assignedMachineId");
 	}
 });
 
-test("returns exact count of 3 operations for org 1 from 7 seeded", async () => {
-	const rows = await getOpenOperations.run({ input: { organizationId: 1 } });
-	expect((rows as unknown[]).length).toBe(3);
+test("scheduled operation has expected values", async () => {
+	const result = await getOpenOperations.run({ input: { organizationId: 1 } });
+	const operation = result.operations.find((item) => item.workOrderRef === "WO-001");
+
+	expect(operation).toBeDefined();
+	expect(operation?.partNo).toBe("PART-A");
+	expect(operation?.operationName).toBe("Op 1");
 });
