@@ -8,6 +8,7 @@ export const env = v.parse(
 		PGPASSWORD: v.pipe(v.string(), v.minLength(1)),
 		PGDATABASE: v.pipe(v.string(), v.minLength(1)),
 		PGSSLMODE: v.optional(v.string(), "disable"),
+		ALLOW_OTD19_SEED: v.optional(v.string(), "false"),
 		OPENROUTER_API_KEY: v.pipe(v.string(), v.minLength(1)),
 		OPENROUTER_MODEL: v.pipe(v.string(), v.minLength(1)),
 	}),
