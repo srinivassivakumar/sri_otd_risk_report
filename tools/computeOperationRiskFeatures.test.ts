@@ -1,119 +1,243 @@
-import { test, expect } from "bun:test";
-import { computeOperationRiskFeatures } from "./computeOperationRiskFeatures.js";
+import { expect, test } from "bun:test";
+import {
+	calculateOperationRiskFeatures,
+	orchestrateOperationRiskFeatures,
+	type RiskFeatureDependencies,
+} from "./computeOperationRiskFeatures.js";
 
-const now = new Date();
-const futureStart = new Date(now.getTime() + 86400000 * 2).toISOString();
-const pastStart = new Date(now.getTime() - 86400000 * 3).toISOString();
-const deadline = new Date(now.getTime() + 86400000 * 10).toISOString();
+const now = new Date("2026-07-10T08:00:00.000Z");
 
-const baseInput = {
-	operationId: 1,
-	targetQuantity: 500,
-	plannedFinishDate: deadline,
-	estimatedCycleTimeMinutes: 3,
-	status: "released",
-	hasActiveRun: false,
-	upstreamComplete: true,
-	unitsProduced: 0,
+const healthyCalculationInput = {
+	scheduledOperationId: 17,
+	targetQuantity: 100,
+	plannedStartDate: "2026-07-10T06:00:00.000Z",
+	plannedFinishDate: "2026-07-10T20:00:00.000Z",
+	quantityProduced: 40,
+	actualStartTime: "2026-07-10T06:30:00.000Z",
+	avgCycleTimeSeconds: 300,
+	remainingAvailableHours: 5,
+	upstreamBlocked: false,
+	unavailabilityRecords: [
+		{
+			startTime: "2026-07-10T10:00:00.000Z",
+			endTime: "2026-07-10T12:00:00.000Z",
+		},
+	],
+	now,
 };
 
-test("past start date with no run: notStarted is true, rates are null", async () => {
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: pastStart,
-			actualStartTime: null,
-		},
+test("calculates a healthy operation from observed production data", () => {
+	const result = calculateOperationRiskFeatures(healthyCalculationInput);
+
+	expect(result).toEqual({
+		scheduledOperationId: 17,
+		notStarted: false,
+		requiredRate: 12,
+		actualRate: 12,
+		projectedFinishDate: "2026-07-10T13:00:00.000Z",
+		hoursShort: 0,
+		upstreamBlocked: false,
+		upcomingUnavailabilityHours: 2,
+	});
+});
+
+test("reports a capacity shortfall without assigning a severity", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		remainingAvailableHours: 3,
+		upstreamBlocked: true,
+	});
+
+	expect(result.requiredRate).toBe(20);
+	expect(result.actualRate).toBe(12);
+	expect(result.hoursShort).toBe(2);
+	expect(result.upstreamBlocked).toBe(true);
+	expect(result).not.toHaveProperty("riskLevel");
+	expect(result).not.toHaveProperty("riskScore");
+	expect(result).not.toHaveProperty("riskFactors");
+});
+
+test("past planned start with no run preserves the OTD-08 null behavior", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		actualStartTime: null,
 	});
 
 	expect(result.notStarted).toBe(true);
 	expect(result.requiredRate).toBeNull();
 	expect(result.actualRate).toBeNull();
 	expect(result.projectedFinishDate).toBeNull();
-	expect(result.remainingWorkMinutes).toBeNull();
-	expect(result.riskFactors).toContain(
-		"Operation has not started production yet and is past its planned start date",
+	expect(result.hoursShort).toBeNull();
+});
+
+test("future planned start with no run is not marked as not started", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		plannedStartDate: "2026-07-11T08:00:00.000Z",
+		actualStartTime: null,
+		avgCycleTimeSeconds: null,
+	});
+
+	expect(result.notStarted).toBe(false);
+	expect(result.requiredRate).toBe(12);
+	expect(result.actualRate).toBeNull();
+	expect(result.projectedFinishDate).toBeNull();
+	expect(result.hoursShort).toBeNull();
+});
+
+test("missing observed cycle time leaves OTD-09 calculation fields null", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		avgCycleTimeSeconds: null,
+	});
+
+	expect(result.notStarted).toBe(false);
+	expect(result.requiredRate).toBe(12);
+	expect(result.actualRate).toBeNull();
+	expect(result.projectedFinishDate).toBeNull();
+	expect(result.hoursShort).toBeNull();
+});
+
+test("sums only unavailability overlapping now through the deadline", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		unavailabilityRecords: [
+			{
+				startTime: "2026-07-10T06:00:00.000Z",
+				endTime: "2026-07-10T09:00:00.000Z",
+			},
+			{
+				startTime: "2026-07-10T19:00:00.000Z",
+				endTime: "2026-07-10T22:00:00.000Z",
+			},
+			{
+				startTime: "2026-07-11T08:00:00.000Z",
+				endTime: "2026-07-11T10:00:00.000Z",
+			},
+		],
+	});
+
+	expect(result.upcomingUnavailabilityHours).toBe(2);
+});
+
+function createDependencies(
+	overrides: Partial<RiskFeatureDependencies> = {},
+): RiskFeatureDependencies {
+	return {
+		getOpenOperations: async () => ({
+			operations: [
+				{
+					id: 17,
+					workOrderRef: "WO-17",
+					operationNumber: 20,
+					targetQuantity: 100,
+					plannedStartDate: "2026-07-10T06:00:00.000Z",
+					plannedFinishDate: "2026-07-10T20:00:00.000Z",
+					assignedMachineId: 42,
+				},
+			],
+		}),
+		getOperationProgress: async () => ({
+			quantityProduced: 40,
+			actualStartTime: "2026-07-10T06:30:00.000Z",
+			avgCycleTimeSeconds: 300,
+		}),
+		getRemainingCapacity: async () => ({ remainingAvailableHours: 5 }),
+		getUpstreamChainStatus: async () => ({ isBlocked: false }),
+		getUpcomingUnavailability: async () => ({ records: [] }),
+		...overrides,
+	};
+}
+
+test("orchestrates OTD-03 through OTD-06 with operation context", async () => {
+	const calls: Record<string, unknown> = {};
+	const dependencies = createDependencies({
+		getOperationProgress: async (input) => {
+			calls.progress = input;
+			return {
+				quantityProduced: 40,
+				actualStartTime: "2026-07-10T06:30:00.000Z",
+				avgCycleTimeSeconds: 300,
+			};
+		},
+		getRemainingCapacity: async (input) => {
+			calls.capacity = input;
+			return { remainingAvailableHours: 5 };
+		},
+		getUpstreamChainStatus: async (input) => {
+			calls.upstream = input;
+			return { isBlocked: false };
+		},
+		getUpcomingUnavailability: async (input) => {
+			calls.unavailability = input;
+			return { records: [] };
+		},
+	});
+
+	const result = await orchestrateOperationRiskFeatures(
+		{ organizationId: 7, scheduledOperationId: 17 },
+		dependencies,
+		now,
 	);
-	expect(result.riskScore).toBeGreaterThan(0);
-});
 
-test("future start date with no run: notStarted is false", async () => {
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: futureStart,
-			actualStartTime: null,
+	expect(calls).toEqual({
+		progress: { organizationId: 7, scheduledOperationId: 17 },
+		capacity: {
+			organizationId: 7,
+			machineId: 42,
+			fromTime: "2026-07-10T08:00:00.000Z",
+			toTime: "2026-07-10T20:00:00.000Z",
+		},
+		upstream: {
+			organizationId: 7,
+			workOrderRef: "WO-17",
+			operationNumber: 20,
+		},
+		unavailability: {
+			organizationId: 7,
+			machineId: 42,
+			windowEnd: "2026-07-10T20:00:00.000Z",
 		},
 	});
-
-	expect(result.notStarted).toBe(false);
-	expect(result.riskFactors).not.toContain(
-		"Operation has not started production yet and is past its planned start date",
-	);
+	expect(result.scheduledOperationId).toBe(17);
 });
 
-test("past start date with a run: notStarted is false", async () => {
-	const actualStart = new Date(now.getTime() - 86400000 * 2).toISOString();
-
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: pastStart,
-			actualStartTime: actualStart,
-			hasActiveRun: true,
-			unitsProduced: 200,
-		},
+test("rejects operations that are not in the open-operation result", async () => {
+	const dependencies = createDependencies({
+		getOpenOperations: async () => ({ operations: [] }),
 	});
 
-	expect(result.notStarted).toBe(false);
-	expect(result.requiredRate).not.toBeNull();
-	expect(result.actualRate).not.toBeNull();
-	expect(result.remainingWorkMinutes).not.toBeNull();
+	expect(
+		orchestrateOperationRiskFeatures(
+			{ organizationId: 7, scheduledOperationId: 99 },
+			dependencies,
+			now,
+		),
+	).rejects.toThrow("Scheduled operation 99 is not open for organization 7");
 });
 
-test("completed operations return riskLevel none", async () => {
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: pastStart,
-			actualStartTime: null,
-			status: "completed",
-		},
+test("rejects an open operation without an assigned machine", async () => {
+	const dependencies = createDependencies({
+		getOpenOperations: async () => ({
+			operations: [
+				{
+					id: 17,
+					workOrderRef: "WO-17",
+					operationNumber: 20,
+					targetQuantity: 100,
+					plannedStartDate: "2026-07-10T06:00:00.000Z",
+					plannedFinishDate: "2026-07-10T20:00:00.000Z",
+					assignedMachineId: null,
+				},
+			],
+		}),
 	});
 
-	expect(result.riskLevel).toBe("none");
-	expect(result.riskScore).toBe(0);
-	expect(result.notStarted).toBe(false);
-});
-
-test("cancelled operations return riskLevel none", async () => {
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: pastStart,
-			actualStartTime: null,
-			status: "cancelled",
-		},
-	});
-
-	expect(result.riskLevel).toBe("none");
-	expect(result.riskScore).toBe(0);
-	expect(result.notStarted).toBe(false);
-});
-
-test("past deadline with no progress returns high risk", async () => {
-	const pastDeadline = new Date(now.getTime() - 86400000 * 1).toISOString();
-
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			...baseInput,
-			plannedStartDate: pastStart,
-			plannedFinishDate: pastDeadline,
-			actualStartTime: null,
-		},
-	});
-
-	expect(result.riskLevel).toBe("high");
-	expect(result.timeUntilDeadlineMinutes).toBe(0);
-	expect(result.riskFactors).toContain("Already past planned finish date");
+	expect(
+		orchestrateOperationRiskFeatures(
+			{ organizationId: 7, scheduledOperationId: 17 },
+			dependencies,
+			now,
+		),
+	).rejects.toThrow("Scheduled operation 17 has no assigned machine");
 });

@@ -4,9 +4,9 @@ process.env.PGPASSWORD = "";
 
 import { test, expect, beforeAll, beforeEach, afterAll } from "bun:test";
 import { getDb } from "../db/client";
-import { getOpenOperations } from "./getOpenOperations";
 import { computeOperationRiskFeatures } from "./computeOperationRiskFeatures";
 import { seedRiskPipelineFixtures } from "./fixtures/seed";
+import { getOpenOperations } from "./getOpenOperations";
 
 let seededIds: Record<string, number> = {};
 
@@ -71,26 +71,7 @@ test("getOpenOperations excludes cancelled operations", async () => {
 
 test("completed operation does not reach computeOperationRiskFeatures", async () => {
 	const { operations } = await getOpenOperations.run({ input: { organizationId: 1 } });
-
-	const processedIds = new Set<number>();
-
-	for (const op of operations) {
-		await computeOperationRiskFeatures.run({
-			input: {
-				operationId: op.id,
-				targetQuantity: op.targetQuantity,
-				plannedStartDate: op.plannedStartDate,
-				plannedFinishDate: op.plannedFinishDate,
-				estimatedCycleTimeMinutes: 3,
-				status: "released",
-				actualStartTime: null,
-				unitsProduced: 0,
-				hasActiveRun: false,
-				upstreamComplete: true,
-			},
-		});
-		processedIds.add(op.id);
-	}
+	const processedIds = new Set(operations.map((operation) => operation.id));
 
 	const woCom = seededIds["WO-COM"] as number;
 	const woSch = seededIds["WO-SCH"] as number;
@@ -103,26 +84,7 @@ test("completed operation does not reach computeOperationRiskFeatures", async ()
 
 test("cancelled operation does not reach computeOperationRiskFeatures", async () => {
 	const { operations } = await getOpenOperations.run({ input: { organizationId: 1 } });
-
-	const processedIds = new Set<number>();
-
-	for (const op of operations) {
-		await computeOperationRiskFeatures.run({
-			input: {
-				operationId: op.id,
-				targetQuantity: op.targetQuantity,
-				plannedStartDate: op.plannedStartDate,
-				plannedFinishDate: op.plannedFinishDate,
-				estimatedCycleTimeMinutes: 3,
-				status: "released",
-				actualStartTime: null,
-				unitsProduced: 0,
-				hasActiveRun: false,
-				upstreamComplete: true,
-			},
-		});
-		processedIds.add(op.id);
-	}
+	const processedIds = new Set(operations.map((operation) => operation.id));
 
 	const woCan = seededIds["WO-CAN"] as number;
 
@@ -131,27 +93,7 @@ test("cancelled operation does not reach computeOperationRiskFeatures", async ()
 
 test("only open operations appear in final risk output", async () => {
 	const { operations } = await getOpenOperations.run({ input: { organizationId: 1 } });
-
-	const riskResults = await Promise.all(
-		operations.map((op) =>
-			computeOperationRiskFeatures.run({
-				input: {
-					operationId: op.id,
-					targetQuantity: op.targetQuantity,
-					plannedStartDate: op.plannedStartDate,
-					plannedFinishDate: op.plannedFinishDate,
-					estimatedCycleTimeMinutes: 3,
-					status: "released",
-					actualStartTime: null,
-					unitsProduced: 0,
-					hasActiveRun: false,
-					upstreamComplete: true,
-				},
-			}),
-		),
-	);
-
-	const resultIds = riskResults.map((r) => r.operationId);
+	const resultIds = operations.map((operation) => operation.id);
 
 	const woSch = seededIds["WO-SCH"] as number;
 	const woRel = seededIds["WO-REL"] as number;
@@ -165,22 +107,13 @@ test("only open operations appear in final risk output", async () => {
 	expect(resultIds.length).toBe(2);
 });
 
-test("completed operation would be high risk if evaluated — proving filtering is essential", async () => {
-	const result = await computeOperationRiskFeatures.run({
-		input: {
-			operationId: seededIds["WO-COM"] as number,
-			targetQuantity: 10000,
-			plannedStartDate: new Date(Date.now() - 86400000 * 5).toISOString(),
-			plannedFinishDate: new Date(Date.now() - 86400000 * 3).toISOString(),
-			estimatedCycleTimeMinutes: 120,
-			status: "completed",
-			actualStartTime: null,
-			unitsProduced: 0,
-			hasActiveRun: false,
-			upstreamComplete: true,
-		},
-	});
-
-	expect(result.riskLevel).toBe("none");
-	expect(result.riskScore).toBe(0);
+test("computeOperationRiskFeatures rejects a completed operation", async () => {
+	expect(
+		computeOperationRiskFeatures.run({
+			input: {
+				organizationId: 1,
+				scheduledOperationId: seededIds["WO-COM"] as number,
+			},
+		}),
+	).rejects.toThrow("is not open for organization 1");
 });

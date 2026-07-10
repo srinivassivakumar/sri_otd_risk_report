@@ -1,184 +1,240 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
+import { getOpenOperations } from "./getOpenOperations.js";
+import { getOperationProgress } from "./getOperationProgress.js";
+import { getRemainingCapacity } from "./getRemainingCapacity.js";
+import { getUpcomingUnavailability } from "./getUpcomingUnavailability.js";
+import { getUpstreamChainStatus } from "./getUpstreamChainStatus.js";
+
+interface OpenOperation {
+	id: number;
+	workOrderRef: string;
+	operationNumber: number;
+	targetQuantity: number;
+	plannedStartDate: string;
+	plannedFinishDate: string;
+	assignedMachineId: number | null;
+}
+
+interface OperationProgress {
+	quantityProduced: number;
+	actualStartTime: string | null;
+	avgCycleTimeSeconds: number | null;
+}
+
+interface UnavailabilityRecord {
+	startTime: string;
+	endTime: string;
+}
+
+export interface OperationRiskFeatures {
+	scheduledOperationId: number;
+	notStarted: boolean;
+	requiredRate: number | null;
+	actualRate: number | null;
+	projectedFinishDate: string | null;
+	hoursShort: number | null;
+	upstreamBlocked: boolean;
+	upcomingUnavailabilityHours: number;
+}
+
+export interface RiskFeatureDependencies {
+	getOpenOperations(input: { organizationId: number }): Promise<{ operations: OpenOperation[] }>;
+	getOperationProgress(input: {
+		organizationId: number;
+		scheduledOperationId: number;
+	}): Promise<OperationProgress>;
+	getRemainingCapacity(input: {
+		organizationId: number;
+		machineId: number;
+		fromTime: string;
+		toTime: string;
+	}): Promise<{ remainingAvailableHours: number }>;
+	getUpstreamChainStatus(input: {
+		organizationId: number;
+		workOrderRef: string;
+		operationNumber: number;
+	}): Promise<{ isBlocked: boolean }>;
+	getUpcomingUnavailability(input: {
+		organizationId: number;
+		machineId: number;
+		windowEnd: string;
+	}): Promise<{ records: UnavailabilityRecord[] }>;
+}
+
+interface CalculationInput {
+	scheduledOperationId: number;
+	targetQuantity: number;
+	plannedStartDate: string;
+	plannedFinishDate: string;
+	quantityProduced: number;
+	actualStartTime: string | null;
+	avgCycleTimeSeconds: number | null;
+	remainingAvailableHours: number;
+	upstreamBlocked: boolean;
+	unavailabilityRecords: UnavailabilityRecord[];
+	now: Date;
+}
+
+function roundToTwoDecimals(value: number): number {
+	return Math.round(value * 100) / 100;
+}
+
+function sumUnavailabilityHours(
+	records: UnavailabilityRecord[],
+	windowStart: Date,
+	windowEnd: Date,
+): number {
+	if (windowStart >= windowEnd) return 0;
+
+	const totalMilliseconds = records.reduce((total, record) => {
+		const recordStart = new Date(record.startTime);
+		const recordEnd = new Date(record.endTime);
+		const overlapStart = Math.max(windowStart.getTime(), recordStart.getTime());
+		const overlapEnd = Math.min(windowEnd.getTime(), recordEnd.getTime());
+
+		return total + Math.max(0, overlapEnd - overlapStart);
+	}, 0);
+
+	return roundToTwoDecimals(totalMilliseconds / 3_600_000);
+}
+
+export function calculateOperationRiskFeatures(input: CalculationInput): OperationRiskFeatures {
+	const plannedStart = new Date(input.plannedStartDate);
+	const plannedFinish = new Date(input.plannedFinishDate);
+	const remainingQuantity = Math.max(0, input.targetQuantity - input.quantityProduced);
+	const notStarted = input.actualStartTime === null && plannedStart < input.now;
+	const hasObservedCycleTime = input.avgCycleTimeSeconds !== null && input.avgCycleTimeSeconds > 0;
+
+	let requiredRate: number | null = null;
+	let actualRate: number | null = null;
+	let projectedFinishDate: string | null = null;
+	let hoursShort: number | null = null;
+
+	if (!notStarted) {
+		if (remainingQuantity === 0) {
+			requiredRate = 0;
+		} else if (input.remainingAvailableHours > 0) {
+			requiredRate = roundToTwoDecimals(remainingQuantity / input.remainingAvailableHours);
+		}
+
+		if (hasObservedCycleTime) {
+			const cycleTimeSeconds = input.avgCycleTimeSeconds as number;
+			const unroundedActualRate = 3600 / cycleTimeSeconds;
+			const remainingProductionHours = remainingQuantity / unroundedActualRate;
+
+			actualRate = roundToTwoDecimals(unroundedActualRate);
+			projectedFinishDate = new Date(
+				input.now.getTime() + remainingProductionHours * 3_600_000,
+			).toISOString();
+			hoursShort = roundToTwoDecimals(
+				Math.max(0, remainingProductionHours - input.remainingAvailableHours),
+			);
+		}
+	}
+
+	return {
+		scheduledOperationId: input.scheduledOperationId,
+		notStarted,
+		requiredRate,
+		actualRate,
+		projectedFinishDate,
+		hoursShort,
+		upstreamBlocked: input.upstreamBlocked,
+		upcomingUnavailabilityHours: sumUnavailabilityHours(
+			input.unavailabilityRecords,
+			input.now,
+			plannedFinish,
+		),
+	};
+}
+
+const defaultDependencies: RiskFeatureDependencies = {
+	getOpenOperations: async (input) => getOpenOperations.run({ input }),
+	getOperationProgress: async (input) => getOperationProgress.run({ input }),
+	getRemainingCapacity: async (input) => getRemainingCapacity.run({ input }),
+	getUpstreamChainStatus: async (input) => getUpstreamChainStatus.run({ input }),
+	getUpcomingUnavailability: async (input) => getUpcomingUnavailability.run({ input }),
+};
+
+export async function orchestrateOperationRiskFeatures(
+	input: { organizationId: number; scheduledOperationId: number },
+	dependencies: RiskFeatureDependencies = defaultDependencies,
+	now = new Date(),
+): Promise<OperationRiskFeatures> {
+	const { operations } = await dependencies.getOpenOperations({
+		organizationId: input.organizationId,
+	});
+	const operation = operations.find((candidate) => candidate.id === input.scheduledOperationId);
+
+	if (!operation) {
+		throw new Error(
+			`Scheduled operation ${input.scheduledOperationId} is not open for organization ${input.organizationId}`,
+		);
+	}
+
+	if (operation.assignedMachineId === null) {
+		throw new Error(`Scheduled operation ${input.scheduledOperationId} has no assigned machine`);
+	}
+
+	const nowIso = now.toISOString();
+	const [progress, capacity, upstream, unavailability] = await Promise.all([
+		dependencies.getOperationProgress({
+			organizationId: input.organizationId,
+			scheduledOperationId: input.scheduledOperationId,
+		}),
+		dependencies.getRemainingCapacity({
+			organizationId: input.organizationId,
+			machineId: operation.assignedMachineId,
+			fromTime: nowIso,
+			toTime: operation.plannedFinishDate,
+		}),
+		dependencies.getUpstreamChainStatus({
+			organizationId: input.organizationId,
+			workOrderRef: operation.workOrderRef,
+			operationNumber: operation.operationNumber,
+		}),
+		dependencies.getUpcomingUnavailability({
+			organizationId: input.organizationId,
+			machineId: operation.assignedMachineId,
+			windowEnd: operation.plannedFinishDate,
+		}),
+	]);
+
+	return calculateOperationRiskFeatures({
+		scheduledOperationId: operation.id,
+		targetQuantity: operation.targetQuantity,
+		plannedStartDate: operation.plannedStartDate,
+		plannedFinishDate: operation.plannedFinishDate,
+		quantityProduced: progress.quantityProduced,
+		actualStartTime: progress.actualStartTime,
+		avgCycleTimeSeconds: progress.avgCycleTimeSeconds,
+		remainingAvailableHours: capacity.remainingAvailableHours,
+		upstreamBlocked: upstream.isBlocked,
+		unavailabilityRecords: unavailability.records,
+		now,
+	});
+}
 
 export const computeOperationRiskFeatures = defineTool({
 	name: "computeOperationRiskFeatures",
 	description:
-		"Computes OTD risk features for a single operation. Detects whether the operation hasn't started yet past its planned start date, calculates rates and projected finish, and flags risk factors. Pure computation — no database access.",
+		"Collects deterministic delivery-risk features for one open scheduled operation without assigning a risk verdict or severity.",
 	input: v.object({
-		operationId: v.number(),
-		targetQuantity: v.number(),
-		plannedStartDate: v.string(),
-		plannedFinishDate: v.string(),
-		estimatedCycleTimeMinutes: v.number(),
-		status: v.string(),
-		actualStartTime: v.nullable(v.string()),
-		unitsProduced: v.number(),
-		hasActiveRun: v.boolean(),
-		upstreamComplete: v.boolean(),
+		organizationId: v.number(),
+		scheduledOperationId: v.number(),
 	}),
 	output: v.object({
-		operationId: v.number(),
+		scheduledOperationId: v.number(),
 		notStarted: v.boolean(),
-		riskLevel: v.union([
-			v.literal("high"),
-			v.literal("medium"),
-			v.literal("low"),
-			v.literal("none"),
-		]),
-		riskScore: v.number(),
-		riskFactors: v.array(v.string()),
-		remainingUnits: v.number(),
-		remainingWorkMinutes: v.nullable(v.number()),
-		timeUntilDeadlineMinutes: v.number(),
 		requiredRate: v.nullable(v.number()),
 		actualRate: v.nullable(v.number()),
 		projectedFinishDate: v.nullable(v.string()),
+		hoursShort: v.nullable(v.number()),
+		upstreamBlocked: v.boolean(),
+		upcomingUnavailabilityHours: v.number(),
 	}),
-	run({ input }) {
-		const now = new Date();
-		const plannedStart = new Date(input.plannedStartDate);
-		const deadline = new Date(input.plannedFinishDate);
-		const timeUntilDeadlineMinutes = Math.max(0, (deadline.getTime() - now.getTime()) / 60000);
-
-		const remainingUnits = Math.max(0, input.targetQuantity - input.unitsProduced);
-
-		const notStarted = input.actualStartTime === null && plannedStart < now;
-
-		const riskFactors: string[] = [];
-
-		if (input.status === "completed" || input.status === "cancelled") {
-			return {
-				operationId: input.operationId,
-				notStarted: false as const,
-				riskLevel: "none" as const,
-				riskScore: 0,
-				riskFactors: [] as string[],
-				remainingUnits: 0,
-				remainingWorkMinutes: 0,
-				timeUntilDeadlineMinutes: 0,
-				requiredRate: null as null,
-				actualRate: null as null,
-				projectedFinishDate: null as null,
-			};
-		}
-
-		if (notStarted) {
-			riskFactors.push(
-				"Operation has not started production yet and is past its planned start date",
-			);
-		}
-
-		if (!input.upstreamComplete) {
-			riskFactors.push("Upstream operations are not all complete");
-		}
-
-		if (timeUntilDeadlineMinutes <= 0) {
-			riskFactors.push("Already past planned finish date");
-		}
-
-		let actualRate: number | null = null;
-		let requiredRate: number | null = null;
-		let projectedFinishDate: string | null = null;
-		let remainingWorkMinutes: number | null = null;
-
-		if (notStarted) {
-			requiredRate = null;
-			actualRate = null;
-			projectedFinishDate = null;
-			remainingWorkMinutes = null;
-		} else if (input.hasActiveRun && input.unitsProduced > 0 && input.actualStartTime) {
-			const actualStart = new Date(input.actualStartTime);
-			const elapsedMs = now.getTime() - actualStart.getTime();
-			const elapsedMinutes = Math.max(1, elapsedMs / 60000);
-
-			actualRate = input.unitsProduced / elapsedMinutes;
-
-			const workLeft = remainingUnits * input.estimatedCycleTimeMinutes;
-			remainingWorkMinutes = Math.round(workLeft);
-
-			if (actualRate > 0) {
-				const remainingMinutes = remainingUnits / actualRate;
-				projectedFinishDate = new Date(now.getTime() + remainingMinutes * 60000).toISOString();
-
-				if (new Date(projectedFinishDate) > deadline) {
-					riskFactors.push(`Projected finish is after planned deadline`);
-				}
-			}
-
-			const deadlineElapsed = Math.max(0, (deadline.getTime() - actualStart.getTime()) / 60000);
-			requiredRate = deadlineElapsed > 0 ? remainingUnits / deadlineElapsed : null;
-
-			if (actualRate && requiredRate && actualRate < requiredRate) {
-				riskFactors.push(
-					`Actual rate (${(actualRate * 60).toFixed(1)}/hr) is below required rate (${(requiredRate * 60).toFixed(1)}/hr)`,
-				);
-			}
-		} else {
-			remainingWorkMinutes = Math.round(remainingUnits * input.estimatedCycleTimeMinutes);
-
-			const deadlineElapsed = Math.max(0, timeUntilDeadlineMinutes);
-			requiredRate = deadlineElapsed > 0 ? remainingUnits / deadlineElapsed : null;
-
-			actualRate = null;
-			projectedFinishDate = null;
-		}
-
-		let riskScore = 0;
-
-		if (timeUntilDeadlineMinutes <= 0) {
-			riskScore += 50;
-		}
-
-		if (notStarted) {
-			riskScore += 40;
-		}
-
-		if (!input.upstreamComplete) {
-			riskScore += 20;
-		}
-
-		if (input.status === "scheduled" && !input.hasActiveRun) {
-			if (timeUntilDeadlineMinutes < (remainingWorkMinutes ?? 0) * 2) {
-				riskScore += 20;
-			}
-		}
-
-		if (actualRate && requiredRate && actualRate < requiredRate) {
-			const ratio = actualRate / requiredRate;
-			riskScore += Math.round((1 - ratio) * 30);
-		}
-
-		riskScore = Math.min(100, riskScore);
-
-		let riskLevel: "high" | "medium" | "low" | "none";
-
-		if (riskScore >= 60) {
-			riskLevel = "high";
-		} else if (riskScore >= 30) {
-			riskLevel = "medium";
-		} else if (riskScore > 0) {
-			riskLevel = "low";
-		} else {
-			riskLevel = "none";
-		}
-
-		if (riskFactors.length === 0) {
-			riskFactors.push("No significant risk factors identified");
-		}
-
-		return {
-			operationId: input.operationId,
-			notStarted,
-			riskLevel,
-			riskScore,
-			riskFactors,
-			remainingUnits,
-			remainingWorkMinutes,
-			timeUntilDeadlineMinutes: Math.round(timeUntilDeadlineMinutes),
-			requiredRate,
-			actualRate,
-			projectedFinishDate,
-		};
+	async run({ input }) {
+		return orchestrateOperationRiskFeatures(input);
 	},
 });
