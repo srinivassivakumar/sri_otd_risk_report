@@ -25,6 +25,13 @@ type CapacitySeededIds = {
 	calendarId: number;
 };
 
+type UpcomingUnavailabilitySeededIds = {
+	orgId: number;
+	machineId: number;
+	otherOrgId: number;
+	otherMachineId: number;
+};
+
 const defaultOperations: OperationSeed[] = [
 	{
 		key: "op1",
@@ -268,9 +275,85 @@ export async function seedCapacityHoliday(db: SQL, calendarId: number): Promise<
 	`;
 }
 
+export async function seedUpcomingUnavailabilityFixtures(
+	db: SQL,
+): Promise<UpcomingUnavailabilitySeededIds> {
+	const [organization] = (await db`
+		INSERT INTO public.organizations (name, slug)
+		VALUES ('Upcoming Unavailability Test Org', 'upcoming-unavailability-test')
+		RETURNING id
+	`) as { id: number }[];
+
+	const [otherOrganization] = (await db`
+		INSERT INTO public.organizations (name, slug)
+		VALUES ('Other Test Org', 'other-upcoming-unavailability-test')
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!organization || !otherOrganization) {
+		throw new Error("Fixture seeding failed: organizations not created");
+	}
+
+	const [machine] = (await db`
+		INSERT INTO public.machines (
+			name,
+			ip_address,
+			controller_type,
+			machine_model,
+			category,
+			organization_id
+		)
+		VALUES (
+			'Upcoming Machine',
+			'10.10.0.42',
+			'Fanuc',
+			'VMC-42',
+			'Milling',
+			${organization.id}
+		)
+		RETURNING id
+	`) as { id: number }[];
+
+	const [otherMachine] = (await db`
+		INSERT INTO public.machines (
+			name,
+			ip_address,
+			controller_type,
+			machine_model,
+			category,
+			organization_id
+		)
+		VALUES (
+			'Other Machine',
+			'10.10.0.99',
+			'Fanuc',
+			'VMC-99',
+			'Milling',
+			${organization.id}
+		)
+		RETURNING id
+	`) as { id: number }[];
+
+	if (!machine || !otherMachine) {
+		throw new Error("Fixture seeding failed: machines not created");
+	}
+
+	return {
+		orgId: organization.id,
+		machineId: machine.id,
+		otherOrgId: otherOrganization.id,
+		otherMachineId: otherMachine.id,
+	};
+}
+
 export async function seedMachineUnavailability(
 	db: SQL,
-	options: { organizationId: number; machineId: number; unavailableDate: string; reason: string },
+	options: {
+		organizationId: number;
+		machineId: number;
+		unavailableDate: string;
+		reason: string | null;
+	},
 ): Promise<void> {
 	await db`
 		INSERT INTO public.machine_unavailabilities (
