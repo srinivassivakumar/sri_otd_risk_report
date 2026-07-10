@@ -1,9 +1,12 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 DROP TABLE IF EXISTS public.machine_unavailabilities;
 DROP TABLE IF EXISTS public.holiday_dates;
 DROP TABLE IF EXISTS public.weekly_off_rules;
 DROP TABLE IF EXISTS public.holiday_calendars;
 DROP TABLE IF EXISTS public.shift_breaks;
 DROP TABLE IF EXISTS public.shifts;
+DROP TABLE IF EXISTS public.part_events;
 DROP TABLE IF EXISTS public.production_runs;
 DROP TABLE IF EXISTS public.scheduled_operations;
 DROP TABLE IF EXISTS public.machines;
@@ -32,13 +35,16 @@ CREATE TABLE IF NOT EXISTS public.machines (
 	category TEXT NOT NULL,
 	price_per_hour NUMERIC,
 	zone_id INTEGER,
-	organization_id INTEGER NOT NULL,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id),
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_machines_organization_id
 	ON public.machines (organization_id);
+
+CREATE INDEX IF NOT EXISTS idx_machines_org_category
+	ON public.machines (organization_id, category);
 
 CREATE UNIQUE INDEX IF NOT EXISTS machines_name_organization_unique
 	ON public.machines (name, organization_id);
@@ -57,13 +63,14 @@ CREATE TABLE IF NOT EXISTS public.scheduled_operations (
 	planned_finish_date TIMESTAMPTZ NOT NULL,
 	estimated_cycle_time_minutes INTEGER NOT NULL,
 	estimated_setup_time_minutes INTEGER NOT NULL,
-	assigned_machine_id INTEGER,
-	organization_id INTEGER NOT NULL,
+	assigned_machine_id INTEGER REFERENCES public.machines (id),
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id),
 	status TEXT NOT NULL DEFAULT 'scheduled',
 	rework BOOLEAN NOT NULL DEFAULT false,
 	erp_machine_no TEXT,
 	nc_program_name TEXT,
 	nc_program_key TEXT,
+	consider_batch_quantity BOOLEAN NOT NULL DEFAULT false,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	CONSTRAINT chk_scheduled_operations_status CHECK (
@@ -94,6 +101,15 @@ CREATE INDEX IF NOT EXISTS idx_scheduled_operations_work_order_ref
 CREATE INDEX IF NOT EXISTS idx_scheduled_operations_org_status
 	ON public.scheduled_operations (organization_id, status);
 
+CREATE INDEX IF NOT EXISTS idx_scheduled_ops_opname_trgm
+	ON public.scheduled_operations USING gin (operation_name gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_scheduled_ops_partno_trgm
+	ON public.scheduled_operations USING gin (part_no gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_scheduled_ops_workorder_trgm
+	ON public.scheduled_operations USING gin (work_order_ref gin_trgm_ops);
+
 CREATE TABLE IF NOT EXISTS public.production_runs (
 	id SERIAL PRIMARY KEY,
 	scheduled_operation_id INTEGER NOT NULL REFERENCES public.scheduled_operations (id) ON DELETE CASCADE,
@@ -102,7 +118,7 @@ CREATE TABLE IF NOT EXISTS public.production_runs (
 	quantity_produced INTEGER NOT NULL DEFAULT 0,
 	status TEXT NOT NULL DEFAULT 'active',
 	operator_id TEXT NOT NULL,
-	organization_id INTEGER NOT NULL,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id),
 	total_downtime_minutes INTEGER NOT NULL DEFAULT 0,
 	actual_downtime_minutes INTEGER NOT NULL DEFAULT 0,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -213,3 +229,51 @@ CREATE INDEX IF NOT EXISTS idx_machine_unavailabilities_machine_id
 
 CREATE INDEX IF NOT EXISTS idx_machine_unavailabilities_date
 	ON public.machine_unavailabilities (unavailable_date);
+
+CREATE TABLE IF NOT EXISTS public.part_events (
+	sample_time TIMESTAMPTZ NOT NULL,
+	organization_id TEXT NOT NULL,
+	machine_id TEXT NOT NULL,
+	controller_type TEXT NOT NULL,
+	part_count BIGINT NOT NULL,
+	cycle_time DOUBLE PRECISION,
+	spindle_time BIGINT,
+	poweron_time BIGINT,
+	cutting_time BIGINT,
+	spindle_time_diff BIGINT,
+	poweron_time_diff BIGINT,
+	cutting_time_diff BIGINT,
+	spindle_efficiency DOUBLE PRECISION,
+	scheduled_operation_id INTEGER,
+	production_run_id INTEGER,
+	work_order_ref TEXT,
+	part_no TEXT,
+	operation_number INTEGER,
+	operation_name TEXT,
+	target_quantity INTEGER,
+	estimated_cycle_time_minutes INTEGER,
+	classification TEXT NOT NULL DEFAULT 'STANDARD',
+	classification_reason TEXT NOT NULL DEFAULT 'Standard classification',
+	received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT chk_part_events_classification CHECK (
+		classification IN ('STANDARD', 'REWORK')
+	)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_part_events_org_machine_time
+	ON public.part_events (organization_id, machine_id, sample_time);
+
+CREATE INDEX IF NOT EXISTS idx_part_events_machine_time
+	ON public.part_events (organization_id, machine_id, sample_time DESC);
+
+CREATE INDEX IF NOT EXISTS idx_part_events_org_time
+	ON public.part_events (organization_id, sample_time DESC);
+
+CREATE INDEX IF NOT EXISTS idx_part_events_org_sample_time
+	ON public.part_events (organization_id, sample_time);
+
+CREATE INDEX IF NOT EXISTS idx_part_events_production_run
+	ON public.part_events (production_run_id);
+
+CREATE INDEX IF NOT EXISTS part_events_sample_time_idx
+	ON public.part_events (sample_time DESC);

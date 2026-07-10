@@ -8,13 +8,29 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+	await getDb().unsafe("TRUNCATE TABLE public.part_events RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.production_runs RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.scheduled_operations RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.machines RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.organizations RESTART IDENTITY CASCADE");
 	await seedFixtures(getDb());
 });
 
 afterAll(async () => {
 	await getDb()
+		.unsafe("TRUNCATE TABLE public.part_events RESTART IDENTITY CASCADE")
+		.catch(() => {});
+	await getDb()
+		.unsafe("TRUNCATE TABLE public.production_runs RESTART IDENTITY CASCADE")
+		.catch(() => {});
+	await getDb()
 		.unsafe("TRUNCATE TABLE public.scheduled_operations RESTART IDENTITY CASCADE")
+		.catch(() => {});
+	await getDb()
+		.unsafe("TRUNCATE TABLE public.machines RESTART IDENTITY CASCADE")
+		.catch(() => {});
+	await getDb()
+		.unsafe("TRUNCATE TABLE public.organizations RESTART IDENTITY CASCADE")
 		.catch(() => {});
 });
 
@@ -27,13 +43,13 @@ test("applies open operation inclusion rules", async () => {
 	const refs = await getRefs(1);
 
 	const expectations = [
-		["WO-001", true],
-		["WO-002", true],
-		["WO-003", false],
-		["WO-004", false],
-		["WO-005", false],
-		["WO-006", true],
-		["WO-007", false],
+		["2263", true],
+		["2248", true],
+		["20046095", false],
+		["20046100", false],
+		["3001", false],
+		["2250", true],
+		["2251", false],
 	] as const;
 
 	for (const [ref, expectOpen] of expectations) {
@@ -70,9 +86,9 @@ test("returned operations contain required fields", async () => {
 
 test("scheduled operation has expected values", async () => {
 	const result = await getOpenOperations.run({ input: { organizationId: 1 } });
-	const operation = result.operations.find((item) => item.workOrderRef === "WO-001");
+	const operation = result.operations.find((item) => item.workOrderRef === "2263");
 
 	expect(operation).toBeDefined();
-	expect(operation?.partNo).toBe("PART-A");
-	expect(operation?.operationName).toBe("Op 1");
+	expect(operation?.partNo).toBe("759");
+	expect(operation?.operationName).toBe("Milling");
 });
