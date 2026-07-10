@@ -80,6 +80,8 @@ test("returned operations contain required fields", async () => {
 		expect(typeof operation.plannedStartDate).toBe("string");
 		expect(operation).toHaveProperty("plannedFinishDate");
 		expect(typeof operation.plannedFinishDate).toBe("string");
+		expect(operation).toHaveProperty("estimatedCycleTimeMinutes");
+		expect(typeof operation.estimatedCycleTimeMinutes).toBe("number");
 		expect(operation).toHaveProperty("assignedMachineId");
 	}
 });
@@ -91,4 +93,5 @@ test("scheduled operation has expected values", async () => {
 	expect(operation).toBeDefined();
 	expect(operation?.partNo).toBe("759");
 	expect(operation?.operationName).toBe("Milling");
+	expect(operation?.estimatedCycleTimeMinutes).toBe(10);
 });

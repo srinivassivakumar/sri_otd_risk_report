@@ -12,6 +12,7 @@ const healthyCalculationInput = {
 	targetQuantity: 100,
 	plannedStartDate: "2026-07-10T06:00:00.000Z",
 	plannedFinishDate: "2026-07-10T20:00:00.000Z",
+	estimatedCycleTimeMinutes: 10,
 	quantityProduced: 40,
 	actualStartTime: "2026-07-10T06:30:00.000Z",
 	avgCycleTimeSeconds: 300,
@@ -32,6 +33,7 @@ test("calculates a healthy operation from observed production data", () => {
 	expect(result).toEqual({
 		scheduledOperationId: 17,
 		notStarted: false,
+		cycleTimeSource: "observed",
 		requiredRate: 12,
 		actualRate: 12,
 		projectedFinishDate: "2026-07-10T13:00:00.000Z",
@@ -52,6 +54,7 @@ test("reports a capacity shortfall without assigning a severity", () => {
 	expect(result.actualRate).toBe(12);
 	expect(result.hoursShort).toBe(2);
 	expect(result.upstreamBlocked).toBe(true);
+	expect(result.cycleTimeSource).toBe("observed");
 	expect(result).not.toHaveProperty("riskLevel");
 	expect(result).not.toHaveProperty("riskScore");
 	expect(result).not.toHaveProperty("riskFactors");
@@ -64,6 +67,7 @@ test("past planned start with no run preserves the OTD-08 null behavior", () => 
 	});
 
 	expect(result.notStarted).toBe(true);
+	expect(result.cycleTimeSource).toBe("observed");
 	expect(result.requiredRate).toBeNull();
 	expect(result.actualRate).toBeNull();
 	expect(result.projectedFinishDate).toBeNull();
@@ -79,23 +83,25 @@ test("future planned start with no run is not marked as not started", () => {
 	});
 
 	expect(result.notStarted).toBe(false);
+	expect(result.cycleTimeSource).toBe("estimated");
 	expect(result.requiredRate).toBe(12);
-	expect(result.actualRate).toBeNull();
-	expect(result.projectedFinishDate).toBeNull();
-	expect(result.hoursShort).toBeNull();
+	expect(result.actualRate).toBe(6);
+	expect(result.projectedFinishDate).toBe("2026-07-10T18:00:00.000Z");
+	expect(result.hoursShort).toBe(5);
 });
 
-test("missing observed cycle time leaves OTD-09 calculation fields null", () => {
+test("missing observed cycle time falls back to the scheduled estimate", () => {
 	const result = calculateOperationRiskFeatures({
 		...healthyCalculationInput,
 		avgCycleTimeSeconds: null,
 	});
 
 	expect(result.notStarted).toBe(false);
+	expect(result.cycleTimeSource).toBe("estimated");
 	expect(result.requiredRate).toBe(12);
-	expect(result.actualRate).toBeNull();
-	expect(result.projectedFinishDate).toBeNull();
-	expect(result.hoursShort).toBeNull();
+	expect(result.actualRate).toBe(6);
+	expect(result.projectedFinishDate).toBe("2026-07-10T18:00:00.000Z");
+	expect(result.hoursShort).toBe(5);
 });
 
 test("sums only unavailability overlapping now through the deadline", () => {
@@ -133,6 +139,7 @@ function createDependencies(
 					targetQuantity: 100,
 					plannedStartDate: "2026-07-10T06:00:00.000Z",
 					plannedFinishDate: "2026-07-10T20:00:00.000Z",
+					estimatedCycleTimeMinutes: 10,
 					assignedMachineId: 42,
 				},
 			],
@@ -200,6 +207,7 @@ test("orchestrates OTD-03 through OTD-06 with operation context", async () => {
 		},
 	});
 	expect(result.scheduledOperationId).toBe(17);
+	expect(result.cycleTimeSource).toBe("observed");
 });
 
 test("rejects operations that are not in the open-operation result", async () => {
@@ -227,6 +235,7 @@ test("rejects an open operation without an assigned machine", async () => {
 					targetQuantity: 100,
 					plannedStartDate: "2026-07-10T06:00:00.000Z",
 					plannedFinishDate: "2026-07-10T20:00:00.000Z",
+					estimatedCycleTimeMinutes: 10,
 					assignedMachineId: null,
 				},
 			],

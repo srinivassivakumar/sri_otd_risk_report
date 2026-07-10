@@ -11,6 +11,7 @@ interface OpRow {
 	target_quantity: number;
 	planned_start_date: string;
 	planned_finish_date: string;
+	estimated_cycle_time_minutes: number;
 	assigned_machine_id: number | null;
 }
 
@@ -33,6 +34,7 @@ export const getOpenOperations = defineTool({
 				targetQuantity: v.number(),
 				plannedStartDate: v.string(),
 				plannedFinishDate: v.string(),
+				estimatedCycleTimeMinutes: v.number(),
 				assignedMachineId: v.nullable(v.number()),
 			}),
 		),
@@ -50,6 +52,7 @@ export const getOpenOperations = defineTool({
         so.target_quantity,
         so.planned_start_date,
         so.planned_finish_date,
+        so.estimated_cycle_time_minutes,
         so.assigned_machine_id
       FROM scheduled_operations so
       LEFT JOIN production_runs pr
@@ -70,6 +73,7 @@ export const getOpenOperations = defineTool({
 			targetQuantity: r.target_quantity,
 			plannedStartDate: new Date(r.planned_start_date).toISOString(),
 			plannedFinishDate: new Date(r.planned_finish_date).toISOString(),
+			estimatedCycleTimeMinutes: r.estimated_cycle_time_minutes,
 			assignedMachineId: r.assigned_machine_id,
 		}));
 

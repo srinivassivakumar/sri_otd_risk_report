@@ -13,6 +13,7 @@ interface OpenOperation {
 	targetQuantity: number;
 	plannedStartDate: string;
 	plannedFinishDate: string;
+	estimatedCycleTimeMinutes: number;
 	assignedMachineId: number | null;
 }
 
@@ -30,6 +31,7 @@ interface UnavailabilityRecord {
 export interface OperationRiskFeatures {
 	scheduledOperationId: number;
 	notStarted: boolean;
+	cycleTimeSource: "observed" | "estimated";
 	requiredRate: number | null;
 	actualRate: number | null;
 	projectedFinishDate: string | null;
@@ -67,6 +69,7 @@ interface CalculationInput {
 	targetQuantity: number;
 	plannedStartDate: string;
 	plannedFinishDate: string;
+	estimatedCycleTimeMinutes: number;
 	quantityProduced: number;
 	actualStartTime: string | null;
 	avgCycleTimeSeconds: number | null;
@@ -104,7 +107,14 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 	const plannedFinish = new Date(input.plannedFinishDate);
 	const remainingQuantity = Math.max(0, input.targetQuantity - input.quantityProduced);
 	const notStarted = input.actualStartTime === null && plannedStart < input.now;
-	const hasObservedCycleTime = input.avgCycleTimeSeconds !== null && input.avgCycleTimeSeconds > 0;
+	const observedCycleTimeSeconds = input.avgCycleTimeSeconds;
+	const hasObservedCycleTime = observedCycleTimeSeconds !== null && observedCycleTimeSeconds > 0;
+	const cycleTimeSource: OperationRiskFeatures["cycleTimeSource"] = hasObservedCycleTime
+		? "observed"
+		: "estimated";
+	const cycleTimeSeconds = hasObservedCycleTime
+		? observedCycleTimeSeconds
+		: input.estimatedCycleTimeMinutes * 60;
 
 	let requiredRate: number | null = null;
 	let actualRate: number | null = null;
@@ -118,8 +128,7 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 			requiredRate = roundToTwoDecimals(remainingQuantity / input.remainingAvailableHours);
 		}
 
-		if (hasObservedCycleTime) {
-			const cycleTimeSeconds = input.avgCycleTimeSeconds as number;
+		if (cycleTimeSeconds > 0) {
 			const unroundedActualRate = 3600 / cycleTimeSeconds;
 			const remainingProductionHours = remainingQuantity / unroundedActualRate;
 
@@ -136,6 +145,7 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 	return {
 		scheduledOperationId: input.scheduledOperationId,
 		notStarted,
+		cycleTimeSource,
 		requiredRate,
 		actualRate,
 		projectedFinishDate,
@@ -206,6 +216,7 @@ export async function orchestrateOperationRiskFeatures(
 		targetQuantity: operation.targetQuantity,
 		plannedStartDate: operation.plannedStartDate,
 		plannedFinishDate: operation.plannedFinishDate,
+		estimatedCycleTimeMinutes: operation.estimatedCycleTimeMinutes,
 		quantityProduced: progress.quantityProduced,
 		actualStartTime: progress.actualStartTime,
 		avgCycleTimeSeconds: progress.avgCycleTimeSeconds,
@@ -227,6 +238,7 @@ export const computeOperationRiskFeatures = defineTool({
 	output: v.object({
 		scheduledOperationId: v.number(),
 		notStarted: v.boolean(),
+		cycleTimeSource: v.union([v.literal("observed"), v.literal("estimated")]),
 		requiredRate: v.nullable(v.number()),
 		actualRate: v.nullable(v.number()),
 		projectedFinishDate: v.nullable(v.string()),
