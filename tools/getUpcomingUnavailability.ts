@@ -1,6 +1,6 @@
 import { defineTool } from "@flue/runtime";
-import { sql } from "bun";
 import * as v from "valibot";
+import { getDb } from "../db/client.js";
 
 export interface UnavailabilityRecord {
 	startTime: string;
@@ -63,7 +63,7 @@ export const getUpcomingUnavailability = defineTool({
 	}),
 	async run({ input }) {
 		const records = await queryUpcomingUnavailability(
-			sql as SqlClient,
+			getDb() as SqlClient,
 			input.organizationId,
 			input.machineId,
 			input.windowEnd,
