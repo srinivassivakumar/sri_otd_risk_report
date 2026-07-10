@@ -256,6 +256,17 @@ export async function seedRiskDriverFixtures(db: SQL): Promise<RiskDriverSeededI
 		`;
 	}
 
+	await db`
+		INSERT INTO public.part_events (
+			sample_time, organization_id, machine_id, controller_type,
+			part_count, cycle_time, scheduled_operation_id
+		)
+		VALUES (
+			${now.toISOString()}, ${ORG_SLUG}, 'OTD-19-Behind-Pace', 'Fanuc',
+			10, 1800, ${ids.behindPaceOperationId}
+		)
+	`;
+
 	const [unavailability] = (await db`
 		INSERT INTO public.machine_unavailabilities (
 			organization_id, machine_id, unavailable_date, reason

@@ -2,10 +2,6 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { env } from "../env.js";
 import { getDb } from "../db/client";
 import { computeOperationRiskFeatures } from "./computeOperationRiskFeatures";
-import { getOpenOperations } from "./getOpenOperations";
-import { getRemainingCapacity } from "./getRemainingCapacity";
-import { getUpstreamChainStatus } from "./getUpstreamChainStatus";
-import { getUpcomingUnavailability } from "./getUpcomingUnavailability";
 import { seedRiskDriverFixtures } from "./fixtures/seedRiskDriverFixtures";
 
 process.env.DATABASE_URL =
@@ -58,133 +54,57 @@ afterAll(async () => {
 		.catch(() => {});
 });
 
-async function findOperation(workOrderRef: string) {
-	const result = await getOpenOperations.run({ input: { organizationId: ids.organizationId } });
-	const op = result.operations.find((op) => op.workOrderRef === workOrderRef);
-	if (!op) {
-		throw new Error(`Operation ${workOrderRef} not found`);
-	}
-	return op;
-}
-
-test("behind-pace operation is flagged due to actual rate below required rate", async () => {
-	const op = await findOperation("WO-BEHIND-PACE");
-
+test("behind-pace operation produces a pace-shortfall risk signal", async () => {
 	const result = await computeOperationRiskFeatures.run({
 		input: {
-			operationId: ids.behindPaceOperationId,
-			targetQuantity: 100,
-			plannedStartDate: op.plannedStartDate,
-			plannedFinishDate: op.plannedFinishDate,
-			estimatedCycleTimeMinutes: 10,
-			status: "released",
-			actualStartTime: new Date(Date.now() - 86400000).toISOString(),
-			unitsProduced: 10,
-			hasActiveRun: true,
-			upstreamComplete: true,
+			organizationId: ids.organizationId,
+			scheduledOperationId: ids.behindPaceOperationId,
 		},
 	});
 
-	expect(result.riskLevel).not.toBe("none");
-	expect(result.riskFactors.some((factor) => factor.includes("below required rate"))).toBe(true);
+	expect(result.cycleTimeSource).toBe("observed");
+	expect(result.actualRate).toBe(2);
+	expect(result.hoursShort).toBeGreaterThan(2);
+	expect(result.upstreamBlocked).toBe(false);
+	expect(result.upcomingUnavailabilityHours).toBe(0);
 });
 
-test("unavailability operation has insufficient remaining capacity due to machine downtime", async () => {
-	const op = await findOperation("WO-UNAVAILABILITY");
-
-	const remaining = await getRemainingCapacity.run({
+test("unavailability operation produces shortfall and downtime risk signals", async () => {
+	const result = await computeOperationRiskFeatures.run({
 		input: {
 			organizationId: ids.organizationId,
-			machineId: ids.machineUnavailabilityId,
-			fromTime: new Date().toISOString(),
-			toTime: op.plannedFinishDate,
+			scheduledOperationId: ids.unavailabilityOperationId,
 		},
 	});
 
-	const remainingWorkHours = ((200 - 50) * 10) / 60;
-	expect(remaining.remainingAvailableHours).toBeLessThan(remainingWorkHours);
-
-	const upcoming = await getUpcomingUnavailability.run({
-		input: {
-			organizationId: ids.organizationId,
-			machineId: ids.machineUnavailabilityId,
-			windowEnd: op.plannedFinishDate,
-		},
-	});
-	expect(upcoming.records.length).toBeGreaterThan(0);
+	expect(result.hoursShort).toBeGreaterThan(0);
+	expect(result.upcomingUnavailabilityHours).toBeGreaterThan(0);
+	expect(result.upstreamBlocked).toBe(false);
 });
 
 test("upstream-blocked operation is flagged because earlier operation is incomplete", async () => {
-	const op = await findOperation("WO-UPSTREAM-BLOCK");
-
-	const upstreamStatus = await getUpstreamChainStatus.run({
-		input: {
-			organizationId: ids.organizationId,
-			workOrderRef: "WO-UPSTREAM-BLOCK",
-			operationNumber: 20,
-		},
-	});
-
-	expect(upstreamStatus.isBlocked).toBe(true);
-	expect(upstreamStatus.blockingOperation).toMatchObject({ operation_number: 10 });
-
 	const result = await computeOperationRiskFeatures.run({
 		input: {
-			operationId: ids.upstreamOperation20Id,
-			targetQuantity: 50,
-			plannedStartDate: op.plannedStartDate,
-			plannedFinishDate: op.plannedFinishDate,
-			estimatedCycleTimeMinutes: 10,
-			status: "released",
-			actualStartTime: new Date(Date.now() - 86400000).toISOString(),
-			unitsProduced: 13,
-			hasActiveRun: true,
-			upstreamComplete: false,
+			organizationId: ids.organizationId,
+			scheduledOperationId: ids.upstreamOperation20Id,
 		},
 	});
 
-	expect(result.riskLevel).not.toBe("none");
-	expect(result.riskFactors).toContain("Upstream operations are not all complete");
+	expect(result.upstreamBlocked).toBe(true);
 });
 
 test("healthy control operation is not flagged", async () => {
-	const op = await findOperation("WO-HEALTHY");
-
-	const upstreamStatus = await getUpstreamChainStatus.run({
-		input: {
-			organizationId: ids.organizationId,
-			workOrderRef: "WO-HEALTHY",
-			operationNumber: 10,
-		},
-	});
-	expect(upstreamStatus.isBlocked).toBe(false);
-
-	const upcoming = await getUpcomingUnavailability.run({
-		input: {
-			organizationId: ids.organizationId,
-			machineId: ids.machineHealthyId,
-			windowEnd: op.plannedFinishDate,
-		},
-	});
-	expect(upcoming.records).toHaveLength(0);
-
 	const result = await computeOperationRiskFeatures.run({
 		input: {
-			operationId: ids.healthyOperationId,
-			targetQuantity: 100,
-			plannedStartDate: op.plannedStartDate,
-			plannedFinishDate: op.plannedFinishDate,
-			estimatedCycleTimeMinutes: 10,
-			status: "released",
-			actualStartTime: new Date(Date.now() - 86400000).toISOString(),
-			unitsProduced: 17,
-			hasActiveRun: true,
-			upstreamComplete: true,
+			organizationId: ids.organizationId,
+			scheduledOperationId: ids.healthyOperationId,
 		},
 	});
 
-	expect(result.riskLevel).toBe("none");
-	expect(result.riskScore).toBe(0);
+	expect(result.notStarted).toBe(false);
+	expect(result.hoursShort).toBe(0);
+	expect(result.upstreamBlocked).toBe(false);
+	expect(result.upcomingUnavailabilityHours).toBe(0);
 });
 
 test("seed helper is idempotent", async () => {
@@ -215,6 +135,13 @@ test("seed helper is idempotent", async () => {
 		WHERE organization_id = ${org.id}
 	`;
 	expect(unavailabilityCount.count).toBe(1);
+
+	const [partEventCount] = await getDb()`
+		SELECT COUNT(*)::int AS count
+		FROM public.part_events
+		WHERE organization_id = 'otd-19-risk-driver-demo'
+	`;
+	expect(partEventCount.count).toBe(1);
 
 	const [orgCount] = await getDb()`
 		SELECT COUNT(*)::int AS count
