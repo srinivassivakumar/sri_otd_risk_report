@@ -1,4 +1,4 @@
-import type { SQL } from "bun";
+import type { DbClient } from "../../db/client.js";
 
 type OrganizationSeed = {
 	key: string;
@@ -235,7 +235,10 @@ function randomOperatorId(): string {
 	return result;
 }
 
-export async function seedFixtures(db: SQL, overrides: SeedOverrides = {}): Promise<SeededIds> {
+export async function seedFixtures(
+	db: DbClient,
+	overrides: SeedOverrides = {},
+): Promise<SeededIds> {
 	const baseDate = overrides.baseDate ?? "2026-07-06T00:00:00.000Z";
 	const organizations = overrides.organizations ?? defaultOrganizations;
 	const machines = overrides.machines ?? defaultMachines;
@@ -400,7 +403,7 @@ export async function seedFixtures(db: SQL, overrides: SeedOverrides = {}): Prom
 	return ids;
 }
 
-export async function seedCapacityFixtures(db: SQL): Promise<CapacitySeededIds> {
+export async function seedCapacityFixtures(db: DbClient): Promise<CapacitySeededIds> {
 	const [organization] = (await db`
 		INSERT INTO public.organizations (name, slug)
 		VALUES ('Capacity Test Organization', 'capacity-test')
@@ -494,7 +497,7 @@ export async function seedCapacityFixtures(db: SQL): Promise<CapacitySeededIds> 
 	};
 }
 
-export async function seedCapacityHoliday(db: SQL, calendarId: number): Promise<void> {
+export async function seedCapacityHoliday(db: DbClient, calendarId: number): Promise<void> {
 	await db`
 		INSERT INTO public.holiday_dates (name, date, calendar_id)
 		VALUES ('Capacity Holiday', '2026-07-08', ${calendarId})
@@ -502,7 +505,7 @@ export async function seedCapacityHoliday(db: SQL, calendarId: number): Promise<
 }
 
 export async function seedUpcomingUnavailabilityFixtures(
-	db: SQL,
+	db: DbClient,
 ): Promise<UpcomingUnavailabilitySeededIds> {
 	const [organization] = (await db`
 		INSERT INTO public.organizations (name, slug)
@@ -573,7 +576,7 @@ export async function seedUpcomingUnavailabilityFixtures(
 }
 
 export async function seedMachineUnavailability(
-	db: SQL,
+	db: DbClient,
 	options: {
 		organizationId: number;
 		machineId: number;
@@ -597,7 +600,7 @@ export async function seedMachineUnavailability(
 	`;
 }
 
-export async function seedRiskPipelineFixtures(db: SQL): Promise<SeededIds> {
+export async function seedRiskPipelineFixtures(db: DbClient): Promise<SeededIds> {
 	const now = new Date();
 	const pastStart = new Date(now.getTime() - 86400000 * 5).toISOString();
 	const pastDeadline = new Date(now.getTime() - 86400000 * 3).toISOString();

@@ -114,12 +114,14 @@ test("seed helper is idempotent", async () => {
 		SELECT id FROM public.organizations WHERE slug = 'otd-19-risk-driver-demo'
 	`;
 	expect(org).toBeDefined();
+	if (!org) throw new Error("Expected risk-driver fixture organization");
 
 	const [operationCount] = await getDb()`
 		SELECT COUNT(*)::int AS count
 		FROM public.scheduled_operations
 		WHERE organization_id = ${org.id}
 	`;
+	if (!operationCount) throw new Error("Expected scheduled operation count");
 	expect(operationCount.count).toBe(5);
 
 	const [runCount] = await getDb()`
@@ -127,6 +129,7 @@ test("seed helper is idempotent", async () => {
 		FROM public.production_runs
 		WHERE organization_id = ${org.id}
 	`;
+	if (!runCount) throw new Error("Expected production run count");
 	expect(runCount.count).toBe(4);
 
 	const [unavailabilityCount] = await getDb()`
@@ -134,6 +137,7 @@ test("seed helper is idempotent", async () => {
 		FROM public.machine_unavailabilities
 		WHERE organization_id = ${org.id}
 	`;
+	if (!unavailabilityCount) throw new Error("Expected unavailability count");
 	expect(unavailabilityCount.count).toBe(1);
 
 	const [partEventCount] = await getDb()`
@@ -141,6 +145,7 @@ test("seed helper is idempotent", async () => {
 		FROM public.part_events
 		WHERE organization_id = 'otd-19-risk-driver-demo'
 	`;
+	if (!partEventCount) throw new Error("Expected part event count");
 	expect(partEventCount.count).toBe(1);
 
 	const [orgCount] = await getDb()`
@@ -148,5 +153,6 @@ test("seed helper is idempotent", async () => {
 		FROM public.organizations
 		WHERE slug = 'otd-19-risk-driver-demo'
 	`;
+	if (!orgCount) throw new Error("Expected organization count");
 	expect(orgCount.count).toBe(1);
 });

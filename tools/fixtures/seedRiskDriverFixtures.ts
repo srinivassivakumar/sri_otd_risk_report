@@ -1,4 +1,4 @@
-import type { SQL } from "bun";
+import type { DbClient } from "../../db/client.js";
 
 export type RiskDriverSeededIds = {
 	organizationId: number;
@@ -27,7 +27,7 @@ function randomOperatorId(): string {
 	return result;
 }
 
-async function cleanupRiskDriverOrg(db: SQL): Promise<void> {
+async function cleanupRiskDriverOrg(db: DbClient): Promise<void> {
 	const [existing] = (await db`
 		SELECT id FROM public.organizations WHERE slug = ${ORG_SLUG}
 	`) as { id: number }[];
@@ -46,7 +46,7 @@ async function cleanupRiskDriverOrg(db: SQL): Promise<void> {
 	await db`DELETE FROM public.organizations WHERE id = ${existing.id}`;
 }
 
-export async function seedRiskDriverFixtures(db: SQL): Promise<RiskDriverSeededIds> {
+export async function seedRiskDriverFixtures(db: DbClient): Promise<RiskDriverSeededIds> {
 	await cleanupRiskDriverOrg(db);
 
 	const now = new Date();

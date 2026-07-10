@@ -1,15 +1,17 @@
-import type { SQL } from "bun";
+import postgres from "postgres";
 import { env } from "../env.js";
 
 function buildUrl(): string {
 	return `postgres://${encodeURIComponent(env.PGUSER)}:${encodeURIComponent(env.PGPASSWORD)}@${env.PGHOST}:${env.PGPORT}/${env.PGDATABASE}?sslmode=${env.PGSSLMODE}`;
 }
 
-let _db: SQL | null = null;
+export type DbClient = postgres.Sql<Record<string, unknown>>;
 
-export function getDb(): SQL {
+let _db: DbClient | null = null;
+
+export function getDb(): DbClient {
 	if (!_db) {
-		_db = new Bun.SQL(buildUrl());
+		_db = postgres(buildUrl()) as DbClient;
 	}
 	return _db;
 }
@@ -18,4 +20,5 @@ if (import.meta.main) {
 	const db = getDb();
 	const rows = await db`SELECT 1 as one`;
 	console.log(`Smoke OK: SELECT 1 = ${rows[0]?.one}`);
+	await db.end();
 }

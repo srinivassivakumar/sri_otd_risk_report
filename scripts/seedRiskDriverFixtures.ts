@@ -27,3 +27,4 @@ console.log(`Organization id: ${ids.organizationId}`);
 console.log(
 	`Operations: behindPace=${ids.behindPaceOperationId}, unavailability=${ids.unavailabilityOperationId}, upstreamOp10=${ids.upstreamOperation10Id}, upstreamOp20=${ids.upstreamOperation20Id}, healthy=${ids.healthyOperationId}`,
 );
+await db.end();

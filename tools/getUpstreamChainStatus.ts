@@ -34,16 +34,17 @@ export const getUpstreamChainStatus = defineTool({
 			LIMIT 1
 		`;
 
-		if (rows.length === 0) {
+		const blockingOperation = rows[0];
+		if (!blockingOperation) {
 			return { isBlocked: false, blockingOperation: null };
 		}
 
 		return {
 			isBlocked: true,
 			blockingOperation: {
-				operation_name: rows[0].operation_name,
-				operation_number: rows[0].operation_number,
-				status: rows[0].status,
+				operation_name: blockingOperation.operation_name,
+				operation_number: blockingOperation.operation_number,
+				status: blockingOperation.status,
 			},
 		};
 	},
