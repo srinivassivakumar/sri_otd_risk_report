@@ -47,7 +47,7 @@ export const computeOperationRiskFeatures = defineTool({
 
 		const riskFactors: string[] = [];
 
-		if (input.status === "completed") {
+		if (input.status === "completed" || input.status === "cancelled") {
 			return {
 				operationId: input.operationId,
 				notStarted: false as const,

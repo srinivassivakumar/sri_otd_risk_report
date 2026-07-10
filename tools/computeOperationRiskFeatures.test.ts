@@ -86,6 +86,21 @@ test("completed operations return riskLevel none", async () => {
 	expect(result.notStarted).toBe(false);
 });
 
+test("cancelled operations return riskLevel none", async () => {
+	const result = await computeOperationRiskFeatures.run({
+		input: {
+			...baseInput,
+			plannedStartDate: pastStart,
+			actualStartTime: null,
+			status: "cancelled",
+		},
+	});
+
+	expect(result.riskLevel).toBe("none");
+	expect(result.riskScore).toBe(0);
+	expect(result.notStarted).toBe(false);
+});
+
 test("past deadline with no progress returns high risk", async () => {
 	const pastDeadline = new Date(now.getTime() - 86400000 * 1).toISOString();
 

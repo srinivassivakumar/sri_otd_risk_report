@@ -536,3 +536,96 @@ export async function seedMachineUnavailability(
 		)
 	`;
 }
+
+export async function seedRiskPipelineFixtures(db: SQL): Promise<SeededIds> {
+	const now = new Date();
+	const pastStart = new Date(now.getTime() - 86400000 * 5).toISOString();
+	const pastDeadline = new Date(now.getTime() - 86400000 * 3).toISOString();
+	const futureDeadline = new Date(now.getTime() + 86400000 * 10).toISOString();
+
+	const operations: OperationSeed[] = [
+		{
+			key: "WO-SCH",
+			workOrderRef: "WO-SCH",
+			partNo: "PART-S",
+			name: "Scheduled Op",
+			number: 1,
+			targetQuantity: 100,
+			organizationId: 1,
+			status: "scheduled",
+		},
+		{
+			key: "WO-REL",
+			workOrderRef: "WO-REL",
+			partNo: "PART-R",
+			name: "Released Op",
+			number: 2,
+			targetQuantity: 200,
+			organizationId: 1,
+			status: "released",
+		},
+		{
+			key: "WO-COM",
+			workOrderRef: "WO-COM",
+			partNo: "PART-C",
+			name: "Completed Op",
+			number: 3,
+			targetQuantity: 10000,
+			organizationId: 1,
+			status: "completed",
+		},
+		{
+			key: "WO-CAN",
+			workOrderRef: "WO-CAN",
+			partNo: "PART-X",
+			name: "Cancelled Op",
+			number: 4,
+			targetQuantity: 5000,
+			organizationId: 1,
+			status: "cancelled",
+		},
+	];
+
+	const ids: SeededIds = {};
+
+	for (const operation of operations) {
+		const isClosed = operation.status === "completed" || operation.status === "cancelled";
+		const [row] = (await db`
+			INSERT INTO public.scheduled_operations (
+				work_order_ref,
+				part_no,
+				operation_name,
+				operation_number,
+				target_quantity,
+				planned_start_date,
+				planned_finish_date,
+				estimated_cycle_time_minutes,
+				estimated_setup_time_minutes,
+				organization_id,
+				status
+			)
+			VALUES (
+				${operation.workOrderRef},
+				${operation.partNo},
+				${operation.name},
+				${operation.number},
+				${operation.targetQuantity},
+				${pastStart},
+				${isClosed ? pastDeadline : futureDeadline},
+				${operation.status === "completed" ? 120 : operation.status === "cancelled" ? 60 : 10},
+				${operation.status === "completed" ? 30 : operation.status === "cancelled" ? 15 : 5},
+				${operation.organizationId},
+				${operation.status}
+			)
+			RETURNING id
+		`) as { id: number }[];
+
+		if (!row?.id) {
+			throw new Error(`Fixture seeding failed: missing ID for ${operation.key}`);
+		}
+
+		ids[operation.key] = row.id;
+	}
+
+	return ids;
+}
