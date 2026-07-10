@@ -1,6 +1,6 @@
 import type { SQL } from "bun";
 
-export type Otd19SeededIds = {
+export type RiskDriverSeededIds = {
 	organizationId: number;
 	machineBehindPaceId: number;
 	machineUnavailabilityId: number;
@@ -27,7 +27,7 @@ function randomOperatorId(): string {
 	return result;
 }
 
-async function cleanupOtd19Org(db: SQL): Promise<void> {
+async function cleanupRiskDriverOrg(db: SQL): Promise<void> {
 	const [existing] = (await db`
 		SELECT id FROM public.organizations WHERE slug = ${ORG_SLUG}
 	`) as { id: number }[];
@@ -46,8 +46,8 @@ async function cleanupOtd19Org(db: SQL): Promise<void> {
 	await db`DELETE FROM public.organizations WHERE id = ${existing.id}`;
 }
 
-export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededIds> {
-	await cleanupOtd19Org(db);
+export async function seedRiskDriverFixtures(db: SQL): Promise<RiskDriverSeededIds> {
+	await cleanupRiskDriverOrg(db);
 
 	const now = new Date();
 
@@ -58,7 +58,7 @@ export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededI
 	`) as { id: number }[];
 
 	if (!org) {
-		throw new Error("OTD-19 fixture seeding failed: organization not created");
+		throw new Error("Risk driver fixture seeding failed: organization not created");
 	}
 
 	const machines = (await db`
@@ -80,7 +80,7 @@ export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededI
 	const machineHealthyId = machineByName.get("OTD-19-Healthy");
 
 	if (!machineBehindPaceId || !machineUnavailabilityId || !machineUpstreamId || !machineHealthyId) {
-		throw new Error("OTD-19 fixture seeding failed: machines not created");
+		throw new Error("Risk driver fixture seeding failed: machines not created");
 	}
 
 	const [shift] = (await db`
@@ -90,7 +90,7 @@ export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededI
 	`) as { id: number }[];
 
 	if (!shift) {
-		throw new Error("OTD-19 fixture seeding failed: shift not created");
+		throw new Error("Risk driver fixture seeding failed: shift not created");
 	}
 
 	await db`
@@ -210,7 +210,7 @@ export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededI
 		`) as { id: number }[];
 
 		if (!row) {
-			throw new Error(`OTD-19 fixture seeding failed: missing ID for ${operation.key}`);
+			throw new Error(`Risk driver fixture seeding failed: missing ID for ${operation.key}`);
 		}
 
 		ids[operation.key] = row.id;
@@ -265,10 +265,10 @@ export async function seedOtd19RiskDriverFixtures(db: SQL): Promise<Otd19SeededI
 	`) as { id: number }[];
 
 	if (!unavailability) {
-		throw new Error("OTD-19 fixture seeding failed: unavailability not created");
+		throw new Error("Risk driver fixture seeding failed: unavailability not created");
 	}
 
 	ids.unavailabilityId = unavailability.id;
 
-	return ids as Otd19SeededIds;
+	return ids as RiskDriverSeededIds;
 }

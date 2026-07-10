@@ -6,13 +6,13 @@ import { getOpenOperations } from "./getOpenOperations";
 import { getRemainingCapacity } from "./getRemainingCapacity";
 import { getUpstreamChainStatus } from "./getUpstreamChainStatus";
 import { getUpcomingUnavailability } from "./getUpcomingUnavailability";
-import { seedOtd19RiskDriverFixtures } from "./fixtures/seed-otd19";
+import { seedRiskDriverFixtures } from "./fixtures/seedRiskDriverFixtures";
 
 process.env.DATABASE_URL =
 	process.env.DATABASE_URL ??
 	`postgres://${encodeURIComponent(env.PGUSER)}:${encodeURIComponent(env.PGPASSWORD)}@${env.PGHOST}:${env.PGPORT}/${env.PGDATABASE}?sslmode=${env.PGSSLMODE}`;
 
-let ids: Awaited<ReturnType<typeof seedOtd19RiskDriverFixtures>>;
+let ids: Awaited<ReturnType<typeof seedRiskDriverFixtures>>;
 
 beforeAll(async () => {
 	await getDb().unsafe(await Bun.file("tools/fixtures/schema.sql").text());
@@ -28,7 +28,7 @@ beforeEach(async () => {
 	await getDb().unsafe("TRUNCATE TABLE public.machines RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.organizations RESTART IDENTITY CASCADE");
 
-	ids = await seedOtd19RiskDriverFixtures(getDb());
+	ids = await seedRiskDriverFixtures(getDb());
 });
 
 afterAll(async () => {
@@ -188,7 +188,7 @@ test("healthy control operation is not flagged", async () => {
 });
 
 test("seed helper is idempotent", async () => {
-	await seedOtd19RiskDriverFixtures(getDb());
+	await seedRiskDriverFixtures(getDb());
 
 	const [org] = await getDb()`
 		SELECT id FROM public.organizations WHERE slug = 'otd-19-risk-driver-demo'
