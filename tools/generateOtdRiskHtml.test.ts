@@ -1,14 +1,14 @@
-import { test, expect } from "bun:test";
-import {
-	escapeHtml,
-	renderOperationRow,
-	renderMachineSection,
-	renderHtml,
-	generateRiskHtml,
-	type EnrichedAssessment,
-	type HtmlDependencies,
-} from "./generateOtdRiskHtml";
+import { expect, test } from "bun:test";
 import type { OperationRiskFeatures } from "./computeOperationRiskFeatures";
+import {
+	type EnrichedAssessment,
+	escapeHtml,
+	generateRiskHtml,
+	type HtmlDependencies,
+	renderHtml,
+	renderMachineSection,
+	renderOperationRow,
+} from "./generateOtdRiskHtml";
 
 function mockRiskFeatures(projectedFinishDate: string | null): OperationRiskFeatures {
 	return {
@@ -98,6 +98,8 @@ test("renderOperationRow includes escaped content and correct CSS class for at r
 	const html = renderOperationRow(op);
 
 	expect(html).toContain("row-at-risk");
+	expect(html).toContain("severity-badge");
+	expect(html).toContain("At risk");
 	expect(html).toContain("WO-100");
 	expect(html).toContain("PART-A");
 	expect(html).toContain("Milling");
@@ -123,6 +125,7 @@ test("renderOperationRow uses row-watch CSS class for watch severity", () => {
 	const html = renderOperationRow(op);
 
 	expect(html).toContain("row-watch");
+	expect(html).toContain("Watch");
 });
 
 test("renderOperationRow renders projectedFinishDate or dash for null", () => {
@@ -143,6 +146,7 @@ test("renderMachineSection includes machine name and operation count", () => {
 
 	expect(html).toContain("VMC-01");
 	expect(html).toContain("2 flagged operations");
+	expect(html).toContain("machine-count");
 });
 
 test("renderMachineSection uses singular for single operation", () => {

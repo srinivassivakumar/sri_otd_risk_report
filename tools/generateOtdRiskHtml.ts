@@ -2,8 +2,8 @@ import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
 import { getDb } from "../db/client.js";
 import {
-	orchestrateOperationRiskFeatures,
 	type OperationRiskFeatures,
+	orchestrateOperationRiskFeatures,
 } from "./computeOperationRiskFeatures.js";
 
 interface OpRow {
@@ -56,9 +56,16 @@ function machineSeverityWeight(ops: EnrichedAssessment[]): number {
 	return ops.reduce((max, op) => Math.max(max, severityWeight(op.severity)), 0);
 }
 
+function severityLabel(severity: "watch" | "at risk"): string {
+	return severity === "at risk" ? "At risk" : "Watch";
+}
+
 export function renderOperationRow(op: EnrichedAssessment): string {
 	return `
-        <tr class="row-${escapeHtml(op.severity.replaceAll(" ", "-"))}">
+        <tr class="row-${escapeHtml(op.severity.replaceAll(" ", "-"))}" data-severity="${escapeHtml(op.severity)}">
+          <td class="severity-cell">
+            <span class="severity-badge severity-${escapeHtml(op.severity.replaceAll(" ", "-"))}">${escapeHtml(severityLabel(op.severity))}</span>
+          </td>
           <td class="wo-ref">${escapeHtml(op.workOrderRef)}</td>
           <td class="part-no">${escapeHtml(op.partNo)}</td>
           <td class="op-name">${escapeHtml(op.operationName)}</td>
@@ -74,11 +81,17 @@ export function renderMachineSection(machineName: string, ops: EnrichedAssessmen
 
 	return `
     <section class="machine-section">
-      <h2 class="machine-name">${escapeHtml(machineName)}</h2>
-      <p class="operation-count">${ops.length} flagged operation${ops.length === 1 ? "" : "s"}</p>
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">${escapeHtml(machineName)}</h2>
+          <p class="operation-count">${ops.length} flagged operation${ops.length === 1 ? "" : "s"}</p>
+        </div>
+        <span class="machine-count">${ops.length}</span>
+      </div>
       <table class="ops-table">
         <thead>
           <tr>
+            <th class="severity-column">Severity</th>
             <th>Work Order</th>
             <th>Part No</th>
             <th>Operation</th>
@@ -113,30 +126,54 @@ export function renderHtml(
   <title>OTD Risk Report — Org ${orgId}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a1a2e; background: #f5f5f5; padding: 2rem; }
-    header { margin-bottom: 2rem; }
-    h1 { font-size: 1.5rem; color: #0f0f23; }
-    .subtitle { color: #666; margin-top: 0.25rem; }
-    .machine-section { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1.5rem; padding: 1.25rem; }
-    .machine-name { font-size: 1.15rem; color: #0f0f23; margin-bottom: 0.25rem; }
-    .operation-count { font-size: 0.85rem; color: #888; margin-bottom: 1rem; }
-    .ops-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    .ops-table th { text-align: left; padding: 0.5rem 0.75rem; background: #f0f0f5; border-bottom: 2px solid #ddd; font-weight: 600; color: #555; }
-    .ops-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a1a2e; background: #f4f6f8; padding: 1.5rem; }
+    .page { max-width: 1400px; margin: 0 auto; }
+    header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #d8dde6; }
+    h1 { font-size: 1.5rem; line-height: 1.2; color: #0f172a; }
+    .subtitle { color: #5b6472; margin-top: 0.4rem; line-height: 1.4; }
+    .machine-section { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1rem; overflow: hidden; }
+    .machine-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid #edf1f5; }
+    .machine-name { font-size: 1.1rem; line-height: 1.2; color: #0f172a; }
+    .operation-count { font-size: 0.875rem; color: #667085; margin-top: 0.25rem; }
+    .machine-count { flex: 0 0 auto; min-width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #0f172a; color: #fff; font-size: 0.95rem; font-weight: 700; padding: 0 0.75rem; }
+    .ops-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.875rem; }
+    .ops-table th { text-align: left; padding: 0.65rem 0.75rem; background: #f8fafc; border-bottom: 1px solid #d8dde6; font-weight: 600; color: #475467; vertical-align: top; }
+    .ops-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid #edf1f5; vertical-align: top; overflow-wrap: anywhere; }
     .ops-table tr:last-child td { border-bottom: none; }
-    .explanation { max-width: 360px; }
-    .row-at-risk { background: #fff5f5; }
-    .row-at-risk td:first-child { border-left: 3px solid #dc2626; }
-    .row-watch { background: #fffbeb; }
-    .row-watch td:first-child { border-left: 3px solid #f59e0b; }
+    .severity-column { width: 7.5rem; }
+    .severity-cell { width: 7.5rem; }
+    .wo-ref { width: 10rem; }
+    .part-no { width: 9rem; }
+    .op-name { width: 13rem; }
+    .planned-finish, .projected-finish { width: 8.5rem; white-space: nowrap; }
+    .explanation { width: auto; }
+    .severity-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 5.5rem; padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+    .severity-at-risk { background: #fee4e2; color: #b42318; }
+    .severity-watch { background: #fef0c7; color: #b54708; }
+    .row-at-risk { background: #fff8f7; }
+    .row-at-risk td:first-child { border-left: 3px solid #d92d20; }
+    .row-watch { background: #fffcf2; }
+    .row-watch td:first-child { border-left: 3px solid #dc6803; }
+    .row-at-risk:hover, .row-watch:hover { background: #f8fafc; }
+    @media (max-width: 1100px) {
+      body { padding: 1rem; }
+      .machine-header { padding: 0.9rem 1rem 0.7rem; }
+      .ops-table th, .ops-table td { padding-left: 0.6rem; padding-right: 0.6rem; }
+      .severity-column, .severity-cell { width: 6.75rem; }
+      .wo-ref { width: 9rem; }
+      .part-no { width: 8rem; }
+      .op-name { width: 11rem; }
+    }
   </style>
 </head>
 <body>
+  <div class="page">
   <header>
     <h1>OTD Risk Report</h1>
     <p class="subtitle">Organization ${orgId} — ${totalOps} flagged operation${totalOps === 1 ? "" : "s"} across ${machines.size} machine${machines.size === 1 ? "" : "s"}</p>
   </header>
   ${sections}
+  </div>
 </body>
 </html>`;
 }
