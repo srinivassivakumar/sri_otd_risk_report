@@ -55,6 +55,9 @@ export const getOperationProgress = defineTool({
 					WHERE pe.scheduled_operation_id = ${input.scheduledOperationId}
 						AND pe.organization_id = ${opRow.org_slug}
 						AND pe.machine_id = ${opRow.machine_name}
+						AND pe.classification = 'STANDARD'
+						AND pe.cycle_time IS NOT NULL
+						AND pe.cycle_time > 0
 					ORDER BY pe.sample_time DESC
 					LIMIT ${CYCLE_TIME_SAMPLE_SIZE}
 				) recent

@@ -6,7 +6,12 @@ DROP TABLE IF EXISTS public.weekly_off_rules;
 DROP TABLE IF EXISTS public.holiday_calendars;
 DROP TABLE IF EXISTS public.shift_breaks;
 DROP TABLE IF EXISTS public.shifts;
+DROP TABLE IF EXISTS public.machine_events;
+DROP TABLE IF EXISTS public.downtime_events;
+DROP TABLE IF EXISTS public.downtime_reasons;
+DROP TABLE IF EXISTS public.metrics_availability_15s;
 DROP TABLE IF EXISTS public.part_events;
+DROP TABLE IF EXISTS public.production_time_logs;
 DROP TABLE IF EXISTS public.production_runs;
 DROP TABLE IF EXISTS public.scheduled_operations;
 DROP TABLE IF EXISTS public.machines;
@@ -135,6 +140,42 @@ CREATE INDEX IF NOT EXISTS idx_production_runs_scheduled_operation_id
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_production_run
 	ON public.production_runs (scheduled_operation_id, organization_id)
 	WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS public.production_time_logs (
+	id SERIAL PRIMARY KEY,
+	production_run_id INTEGER NOT NULL REFERENCES public.production_runs (id) ON DELETE CASCADE,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
+	operator_id TEXT NOT NULL,
+	start_time TIMESTAMPTZ NOT NULL,
+	end_time TIMESTAMPTZ,
+	event_type TEXT NOT NULL DEFAULT 'production',
+	status TEXT NOT NULL DEFAULT 'active',
+	duration_minutes INTEGER NOT NULL DEFAULT 0,
+	total_downtime_minutes INTEGER NOT NULL DEFAULT 0,
+	actual_downtime_minutes INTEGER NOT NULL DEFAULT 0,
+	spindle_time_minutes INTEGER NOT NULL DEFAULT 0,
+	quantity_in_session INTEGER NOT NULL DEFAULT 0,
+	starting_unit_number INTEGER,
+	ending_unit_number INTEGER,
+	cnc_power_on_start_seconds DOUBLE PRECISION,
+	cnc_cutting_start_seconds DOUBLE PRECISION,
+	cnc_power_on_end_seconds DOUBLE PRECISION,
+	cnc_cutting_end_seconds DOUBLE PRECISION,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT chk_production_time_logs_event_type CHECK (
+		event_type IN ('setup', 'production', 'rework')
+	),
+	CONSTRAINT chk_production_time_logs_status CHECK (
+		status IN ('active', 'paused', 'completed')
+	)
+);
+
+CREATE INDEX IF NOT EXISTS idx_production_time_logs_production_run_id
+	ON public.production_time_logs (production_run_id);
+
+CREATE INDEX IF NOT EXISTS idx_production_time_logs_start_time
+	ON public.production_time_logs (start_time);
 
 CREATE TABLE IF NOT EXISTS public.shifts (
 	id SERIAL PRIMARY KEY,
@@ -277,3 +318,66 @@ CREATE INDEX IF NOT EXISTS idx_part_events_production_run
 
 CREATE INDEX IF NOT EXISTS part_events_sample_time_idx
 	ON public.part_events (sample_time DESC);
+
+CREATE TABLE IF NOT EXISTS public.metrics_availability_15s (
+	machine_id TEXT NOT NULL,
+	organization_id TEXT NOT NULL,
+	op_date TIMESTAMPTZ NOT NULL,
+	availability TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_metrics_availability_15s_machine_time
+	ON public.metrics_availability_15s (organization_id, machine_id, op_date);
+
+CREATE TABLE IF NOT EXISTS public.downtime_reasons (
+	id SERIAL PRIMARY KEY,
+	reason TEXT NOT NULL,
+	category TEXT NOT NULL,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id),
+	CONSTRAINT chk_downtime_reasons_category CHECK (
+		category IN ('management', 'performance')
+	)
+);
+
+CREATE INDEX IF NOT EXISTS idx_downtime_reasons_organization_id
+	ON public.downtime_reasons (organization_id);
+
+CREATE TABLE IF NOT EXISTS public.downtime_events (
+	id SERIAL PRIMARY KEY,
+	user_id TEXT,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
+	machine_id INTEGER NOT NULL REFERENCES public.machines (id) ON DELETE CASCADE,
+	source TEXT NOT NULL DEFAULT 'manual',
+	reason_id INTEGER REFERENCES public.downtime_reasons (id),
+	production_run_id INTEGER REFERENCES public.production_runs (id) ON DELETE SET NULL,
+	description TEXT,
+	start_time TIMESTAMPTZ NOT NULL,
+	end_time TIMESTAMPTZ,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT chk_downtime_events_source CHECK (source IN ('manual', 'auto'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_downtime_events_machine_time
+	ON public.downtime_events (machine_id, start_time);
+
+CREATE INDEX IF NOT EXISTS idx_downtime_events_org_time_range
+	ON public.downtime_events (organization_id, start_time);
+
+CREATE TABLE IF NOT EXISTS public.machine_events (
+	id SERIAL PRIMARY KEY,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
+	machine_id INTEGER NOT NULL REFERENCES public.machines (id) ON DELETE CASCADE,
+	user_id TEXT NOT NULL,
+	event_type TEXT NOT NULL,
+	message TEXT NOT NULL,
+	is_active BOOLEAN NOT NULL DEFAULT true,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_machine_events_org
+	ON public.machine_events (organization_id);
+
+CREATE INDEX IF NOT EXISTS idx_machine_events_machine
+	ON public.machine_events (machine_id);

@@ -1,0 +1,23 @@
+{
+  "profileDetected": true,
+  "dominantProfile": "mixed",
+  "profileDescription": "Four of the five supplied historical runs show non-flat cycle-time behavior, but the profile shape is not consistent. Run 639 contains repeated step changes between approximately 338, 276, 308 and 273 seconds. Run 634 progresses from approximately 278 seconds to 296 seconds and then to 338 seconds. Run 628 begins with five highly elevated cycles between 959 and 1702 seconds, then settles near 294 seconds before improving to approximately 278 seconds. Run 607 is short and irregular, rising sharply through pieces 3 and 4 before declining. Run 593 contains only one piece, so no within-run profile is discernible.",
+  "extraMinutes": 59.49,
+  "extraPercent": null,
+  "extraMinutesRange": {
+    "min": 8.74,
+    "max": 127.55
+  },
+  "runsAnalyzed": 5,
+  "runsWithProfile": 4,
+  "runsStable": 1,
+  "evidenceSummary": "Of the five supplied runs, four show a non-flat profile and one has no discernible profile because it contains only one piece. The patterned runs have different shapes: one repeated multi-step profile, one stepwise degradation profile, one early-slow profile followed by lower stable plateaus, and one sparse irregular profile. Extra time above each run's most efficient observed period ranges from 8.74 to 127.55 minutes, with a median of 59.49 minutes. The history metadata reports six matching runs, but only five run records are included in the supplied data.",
+  "confidenceLevel": "low",
+  "confidenceReasons": [
+    "Five run records were supplied, but the profile shape differs substantially across the patterned runs",
+    "Two runs are sparse: one contains six pieces and one contains only one piece",
+    "The extra-time magnitude varies widely from 8.74 to 127.55 minutes",
+    "The history metadata reports six matching runs while only five run objects are present",
+    "No estimated cycle time or planned duration was supplied, so extraPercent cannot be calculated"
+  ]
+}
