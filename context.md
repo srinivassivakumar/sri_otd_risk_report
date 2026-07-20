@@ -300,7 +300,7 @@ There is already a concrete business workflow in the repo: `OTD / operation deli
 - `tools/generateOtdRiskHtml.ts`
   - converts flagged operations into a static HTML report grouped by machine
 
-- `tools/generateDbBusinessGraphHtml.ts`
+- `docs/tools/generateDbBusinessGraphHtml.ts`
   - generates the interactive schema/business graph HTML
 
 - `tools/sayHello.ts`
@@ -347,7 +347,7 @@ Interactive documentation artifact:
 
 Generator:
 
-- `tools/generateDbBusinessGraphHtml.ts`
+- `docs/tools/generateDbBusinessGraphHtml.ts`
 
 Key UI behavior implemented:
 

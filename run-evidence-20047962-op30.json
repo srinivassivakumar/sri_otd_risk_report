@@ -1,0 +1,1807 @@
+[
+  {
+    "run": {
+      "runId": 2396,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "HPLQcGPftK6U3951zBuKoZYqO6LmDoq1",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-13T17:58:53.931Z",
+      "endedAt": "2026-07-14T00:45:11.771Z",
+      "durationMinutes": 406.3,
+      "quantityProduced": 3,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2680,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-13T17:58:52.374Z",
+        "endedAt": "2026-07-14T00:45:03.460Z",
+        "durationMinutes": 407,
+        "spindleTimeMinutes": 323,
+        "quantityInSession": 3,
+        "actualDowntimeMinutes": 84
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-13T19:37:58.612Z",
+        "partCount": 2154,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-13T19:40:13.614Z",
+        "partCount": 2155,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-13T19:41:33.613Z",
+        "partCount": 2156,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-13T22:00:38.612Z",
+        "partCount": 2157,
+        "cycleTimeSeconds": 64,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-13T23:51:38.614Z",
+        "partCount": 2158,
+        "cycleTimeSeconds": 6500,
+        "classification": "STANDARD",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-14T00:27:48.612Z",
+        "partCount": 2159,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-14T00:30:03.611Z",
+        "partCount": 2160,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      },
+      {
+        "sampleTime": "2026-07-14T00:31:43.613Z",
+        "partCount": 2161,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2396
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 68704,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-13T19:27:00.000Z",
+        "endedAt": "2026-07-13T19:31:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68708,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-13T19:36:00.000Z",
+        "endedAt": "2026-07-13T19:39:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68711,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-13T19:41:00.000Z",
+        "endedAt": "2026-07-13T19:44:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68726,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-13T21:26:00.000Z",
+        "endedAt": "2026-07-13T21:59:00.000Z",
+        "durationMinutes": 33,
+        "overlapMinutes": 33,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68758,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-13T23:51:00.000Z",
+        "endedAt": "2026-07-14T00:26:00.000Z",
+        "durationMinutes": 35,
+        "overlapMinutes": 35,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68767,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T00:27:00.000Z",
+        "endedAt": "2026-07-14T00:30:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68770,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T00:39:00.000Z",
+        "endedAt": "2026-07-14T00:42:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 407,
+      "timeLogSpindleMinutes": 323,
+      "timeLogQuantity": 3,
+      "partEventCount": 8,
+      "standardPartEventCount": 2,
+      "reworkPartEventCount": 6,
+      "downtimeEventCount": 7,
+      "downtimeOverlapMinutes": 84,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2400,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "SliQCdUJhNVg2QDVNAvXmVqvDNndk1j3",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-14T00:45:11.809Z",
+      "endedAt": "2026-07-14T08:59:10.423Z",
+      "durationMinutes": 493.98,
+      "quantityProduced": 2,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2684,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-14T00:45:11.814Z",
+        "endedAt": "2026-07-14T08:59:01.783Z",
+        "durationMinutes": 494,
+        "spindleTimeMinutes": 443,
+        "quantityInSession": 2,
+        "actualDowntimeMinutes": 51
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-14T02:58:53.613Z",
+        "partCount": 2162,
+        "cycleTimeSeconds": 6500,
+        "classification": "STANDARD",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T03:32:48.614Z",
+        "partCount": 2163,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T03:41:13.612Z",
+        "partCount": 2164,
+        "cycleTimeSeconds": 64,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T03:43:13.612Z",
+        "partCount": 2165,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T03:44:48.614Z",
+        "partCount": 2166,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T05:46:43.612Z",
+        "partCount": 2167,
+        "cycleTimeSeconds": 64,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T05:53:28.613Z",
+        "partCount": 2168,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T05:55:18.612Z",
+        "partCount": 2169,
+        "cycleTimeSeconds": 57,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T07:45:33.612Z",
+        "partCount": 2170,
+        "cycleTimeSeconds": 64,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T07:52:18.614Z",
+        "partCount": 2171,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T07:53:48.611Z",
+        "partCount": 2172,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T07:55:53.612Z",
+        "partCount": 2173,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      },
+      {
+        "sampleTime": "2026-07-14T07:57:43.614Z",
+        "partCount": 2174,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2400
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 68803,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T01:06:00.000Z",
+        "endedAt": "2026-07-14T01:09:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68945,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T02:58:00.000Z",
+        "endedAt": "2026-07-14T03:31:00.000Z",
+        "durationMinutes": 33,
+        "overlapMinutes": 33,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 68990,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T03:48:00.000Z",
+        "endedAt": "2026-07-14T03:51:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69036,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T05:33:00.000Z",
+        "endedAt": "2026-07-14T05:45:00.000Z",
+        "durationMinutes": 12,
+        "overlapMinutes": 12,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 494,
+      "timeLogSpindleMinutes": 443,
+      "timeLogQuantity": 2,
+      "partEventCount": 13,
+      "standardPartEventCount": 1,
+      "reworkPartEventCount": 12,
+      "downtimeEventCount": 4,
+      "downtimeOverlapMinutes": 51,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2413,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "3vKVszwvt8IiyQRSdOt6Ryarai5hdq6I",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-14T08:59:10.458Z",
+      "endedAt": "2026-07-14T18:45:12.480Z",
+      "durationMinutes": 586.03,
+      "quantityProduced": 4,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2698,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-14T08:59:10.463Z",
+        "endedAt": "2026-07-14T18:45:03.957Z",
+        "durationMinutes": 586,
+        "spindleTimeMinutes": 484,
+        "quantityInSession": 4,
+        "actualDowntimeMinutes": 102
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-14T09:50:33.612Z",
+        "partCount": 2175,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T11:47:53.613Z",
+        "partCount": 2176,
+        "cycleTimeSeconds": 6494,
+        "classification": "STANDARD",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T12:01:33.614Z",
+        "partCount": 2177,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T14:24:23.614Z",
+        "partCount": 2178,
+        "cycleTimeSeconds": 6493,
+        "classification": "STANDARD",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T14:28:58.613Z",
+        "partCount": 2179,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T14:54:43.613Z",
+        "partCount": 2180,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T14:58:43.612Z",
+        "partCount": 2181,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2413
+      },
+      {
+        "sampleTime": "2026-07-14T16:56:23.612Z",
+        "partCount": 2182,
+        "cycleTimeSeconds": 6502,
+        "classification": "STANDARD",
+        "productionRunId": 2413
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69127,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T09:41:00.000Z",
+        "endedAt": "2026-07-14T09:44:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69131,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T09:50:00.000Z",
+        "endedAt": "2026-07-14T09:53:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69178,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T11:36:00.000Z",
+        "endedAt": "2026-07-14T11:40:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69182,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T11:47:00.000Z",
+        "endedAt": "2026-07-14T12:00:00.000Z",
+        "durationMinutes": 13,
+        "overlapMinutes": 13,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69186,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T12:01:00.000Z",
+        "endedAt": "2026-07-14T12:14:00.000Z",
+        "durationMinutes": 13,
+        "overlapMinutes": 13,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69190,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T12:15:00.000Z",
+        "endedAt": "2026-07-14T12:20:00.000Z",
+        "durationMinutes": 5,
+        "overlapMinutes": 5,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69231,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T14:02:00.000Z",
+        "endedAt": "2026-07-14T14:18:00.000Z",
+        "durationMinutes": 16,
+        "overlapMinutes": 16,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69241,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T14:24:00.000Z",
+        "endedAt": "2026-07-14T14:48:00.000Z",
+        "durationMinutes": 24,
+        "overlapMinutes": 24,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69259,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T14:54:00.000Z",
+        "endedAt": "2026-07-14T14:57:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69262,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T14:58:00.000Z",
+        "endedAt": "2026-07-14T15:06:00.000Z",
+        "durationMinutes": 8,
+        "overlapMinutes": 8,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69294,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T16:47:00.000Z",
+        "endedAt": "2026-07-14T16:50:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69300,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T16:56:00.000Z",
+        "endedAt": "2026-07-14T17:03:00.000Z",
+        "durationMinutes": 7,
+        "overlapMinutes": 7,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69341,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T18:44:00.000Z",
+        "endedAt": "2026-07-14T18:53:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 1.21,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 586,
+      "timeLogSpindleMinutes": 484,
+      "timeLogQuantity": 4,
+      "partEventCount": 8,
+      "standardPartEventCount": 4,
+      "reworkPartEventCount": 4,
+      "downtimeEventCount": 13,
+      "downtimeOverlapMinutes": 103.21,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2422,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "PMghfwF82ffZXADe28JI763OuEb9cMCz",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-14T18:45:12.518Z",
+      "endedAt": "2026-07-14T18:48:38.764Z",
+      "durationMinutes": 3.44,
+      "quantityProduced": 0,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2707,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-14T18:45:12.523Z",
+        "endedAt": "2026-07-14T18:48:30.330Z",
+        "durationMinutes": 4,
+        "spindleTimeMinutes": 4,
+        "quantityInSession": 0,
+        "actualDowntimeMinutes": 0
+      }
+    ],
+    "partEvents": [],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69341,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T18:44:00.000Z",
+        "endedAt": "2026-07-14T18:53:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 3.44,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 4,
+      "timeLogSpindleMinutes": 4,
+      "timeLogQuantity": 0,
+      "partEventCount": 0,
+      "standardPartEventCount": 0,
+      "reworkPartEventCount": 0,
+      "downtimeEventCount": 1,
+      "downtimeOverlapMinutes": 3.44,
+      "hasTelemetryPartEvents": false
+    }
+  },
+  {
+    "run": {
+      "runId": 2423,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "HPLQcGPftK6U3951zBuKoZYqO6LmDoq1",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-14T18:48:38.800Z",
+      "endedAt": "2026-07-15T01:02:33.329Z",
+      "durationMinutes": 373.91,
+      "quantityProduced": 0,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2708,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-14T18:48:38.805Z",
+        "endedAt": "2026-07-15T01:02:24.020Z",
+        "durationMinutes": 374,
+        "spindleTimeMinutes": 246,
+        "quantityInSession": 0,
+        "actualDowntimeMinutes": 128
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-14T23:47:58.612Z",
+        "partCount": 2183,
+        "cycleTimeSeconds": 63,
+        "classification": "REWORK",
+        "productionRunId": 2423
+      },
+      {
+        "sampleTime": "2026-07-14T23:56:08.620Z",
+        "partCount": 2184,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2423
+      },
+      {
+        "sampleTime": "2026-07-14T23:59:38.612Z",
+        "partCount": 2185,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2423
+      },
+      {
+        "sampleTime": "2026-07-15T00:14:23.612Z",
+        "partCount": 2186,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2423
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69341,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T18:44:00.000Z",
+        "endedAt": "2026-07-14T18:53:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 4.35,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69383,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T20:36:00.000Z",
+        "endedAt": "2026-07-14T20:53:00.000Z",
+        "durationMinutes": 17,
+        "overlapMinutes": 17,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69415,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T22:35:00.000Z",
+        "endedAt": "2026-07-14T23:13:00.000Z",
+        "durationMinutes": 38,
+        "overlapMinutes": 38,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69434,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-14T23:14:00.000Z",
+        "endedAt": "2026-07-14T23:50:00.000Z",
+        "durationMinutes": 36,
+        "overlapMinutes": 36,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69447,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-14T23:59:00.000Z",
+        "endedAt": "2026-07-15T00:08:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 9,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69453,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T00:21:00.000Z",
+        "endedAt": "2026-07-15T00:44:00.000Z",
+        "durationMinutes": 23,
+        "overlapMinutes": 23,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 374,
+      "timeLogSpindleMinutes": 246,
+      "timeLogQuantity": 0,
+      "partEventCount": 4,
+      "standardPartEventCount": 0,
+      "reworkPartEventCount": 4,
+      "downtimeEventCount": 6,
+      "downtimeOverlapMinutes": 127.35,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2433,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "SliQCdUJhNVg2QDVNAvXmVqvDNndk1j3",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-15T01:02:33.372Z",
+      "endedAt": "2026-07-15T09:23:04.942Z",
+      "durationMinutes": 500.53,
+      "quantityProduced": 3,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2719,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-15T01:02:33.379Z",
+        "endedAt": "2026-07-15T09:22:55.913Z",
+        "durationMinutes": 501,
+        "spindleTimeMinutes": 428,
+        "quantityInSession": 3,
+        "actualDowntimeMinutes": 73
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-15T04:48:53.614Z",
+        "partCount": 2187,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T04:50:28.614Z",
+        "partCount": 2188,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T04:53:33.613Z",
+        "partCount": 2189,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T05:21:03.613Z",
+        "partCount": 2190,
+        "cycleTimeSeconds": 63,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T06:51:33.615Z",
+        "partCount": 2191,
+        "cycleTimeSeconds": 5249,
+        "classification": "STANDARD",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:29:53.612Z",
+        "partCount": 2192,
+        "cycleTimeSeconds": 258,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:47:18.612Z",
+        "partCount": 2193,
+        "cycleTimeSeconds": 64,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:49:53.612Z",
+        "partCount": 2194,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:52:23.614Z",
+        "partCount": 2195,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:53:53.614Z",
+        "partCount": 2196,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:55:43.612Z",
+        "partCount": 2197,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:57:58.614Z",
+        "partCount": 2198,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T07:59:33.612Z",
+        "partCount": 2199,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T08:01:13.613Z",
+        "partCount": 2200,
+        "cycleTimeSeconds": 54,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T08:02:43.611Z",
+        "partCount": 2201,
+        "cycleTimeSeconds": 54,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      },
+      {
+        "sampleTime": "2026-07-15T09:05:23.854Z",
+        "partCount": 2202,
+        "cycleTimeSeconds": 63,
+        "classification": "REWORK",
+        "productionRunId": 2433
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69482,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T02:26:00.000Z",
+        "endedAt": "2026-07-15T02:34:00.000Z",
+        "durationMinutes": 8,
+        "overlapMinutes": 8,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69495,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T03:10:00.000Z",
+        "endedAt": "2026-07-15T03:31:00.000Z",
+        "durationMinutes": 21,
+        "overlapMinutes": 21,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69527,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T04:53:00.000Z",
+        "endedAt": "2026-07-15T04:56:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69537,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T05:18:00.000Z",
+        "endedAt": "2026-07-15T05:21:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69561,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T06:51:00.000Z",
+        "endedAt": "2026-07-15T06:54:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69576,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T07:55:00.000Z",
+        "endedAt": "2026-07-15T07:58:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69578,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T08:02:00.000Z",
+        "endedAt": "2026-07-15T08:05:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69585,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T08:22:00.000Z",
+        "endedAt": "2026-07-15T08:28:00.000Z",
+        "durationMinutes": 6,
+        "overlapMinutes": 6,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69594,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T08:44:00.000Z",
+        "endedAt": "2026-07-15T09:04:00.000Z",
+        "durationMinutes": 20,
+        "overlapMinutes": 20,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69601,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T09:09:00.000Z",
+        "endedAt": "2026-07-15T09:12:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 501,
+      "timeLogSpindleMinutes": 428,
+      "timeLogQuantity": 3,
+      "partEventCount": 16,
+      "standardPartEventCount": 2,
+      "reworkPartEventCount": 14,
+      "downtimeEventCount": 10,
+      "downtimeOverlapMinutes": 73,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2444,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "3vKVszwvt8IiyQRSdOt6Ryarai5hdq6I",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-15T09:23:04.977Z",
+      "endedAt": "2026-07-15T17:17:07.739Z",
+      "durationMinutes": 474.05,
+      "quantityProduced": 6,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2732,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-15T09:23:04.982Z",
+        "endedAt": "2026-07-15T17:16:58.490Z",
+        "durationMinutes": 474,
+        "spindleTimeMinutes": 402,
+        "quantityInSession": 6,
+        "actualDowntimeMinutes": 72
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-15T10:38:53.619Z",
+        "partCount": 2203,
+        "cycleTimeSeconds": 4221,
+        "classification": "STANDARD",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T10:45:48.615Z",
+        "partCount": 2204,
+        "cycleTimeSeconds": 371,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T10:54:28.612Z",
+        "partCount": 2205,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T10:59:23.616Z",
+        "partCount": 2206,
+        "cycleTimeSeconds": 65,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T11:13:18.617Z",
+        "partCount": 2207,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T13:17:43.612Z",
+        "partCount": 2208,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T13:29:53.612Z",
+        "partCount": 2209,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T15:27:18.613Z",
+        "partCount": 2210,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T15:44:38.613Z",
+        "partCount": 2211,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      },
+      {
+        "sampleTime": "2026-07-15T15:54:53.612Z",
+        "partCount": 2212,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2444
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69607,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T09:24:00.000Z",
+        "endedAt": "2026-07-15T09:27:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69623,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T10:35:00.000Z",
+        "endedAt": "2026-07-15T10:39:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69625,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T10:45:00.000Z",
+        "endedAt": "2026-07-15T10:48:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69630,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T10:54:00.000Z",
+        "endedAt": "2026-07-15T10:58:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69631,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T10:59:00.000Z",
+        "endedAt": "2026-07-15T11:07:00.000Z",
+        "durationMinutes": 8,
+        "overlapMinutes": 8,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69636,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T11:13:00.000Z",
+        "endedAt": "2026-07-15T11:23:00.000Z",
+        "durationMinutes": 10,
+        "overlapMinutes": 10,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69700,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T13:05:00.000Z",
+        "endedAt": "2026-07-15T13:11:00.000Z",
+        "durationMinutes": 6,
+        "overlapMinutes": 6,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69715,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T13:17:00.000Z",
+        "endedAt": "2026-07-15T13:23:00.000Z",
+        "durationMinutes": 6,
+        "overlapMinutes": 6,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69734,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T13:29:00.000Z",
+        "endedAt": "2026-07-15T13:35:00.000Z",
+        "durationMinutes": 6,
+        "overlapMinutes": 6,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69877,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T15:17:00.000Z",
+        "endedAt": "2026-07-15T15:21:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69889,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T15:27:00.000Z",
+        "endedAt": "2026-07-15T15:38:00.000Z",
+        "durationMinutes": 11,
+        "overlapMinutes": 11,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69902,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T15:44:00.000Z",
+        "endedAt": "2026-07-15T15:48:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69904,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T15:54:00.000Z",
+        "endedAt": "2026-07-15T15:57:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 474,
+      "timeLogSpindleMinutes": 402,
+      "timeLogQuantity": 6,
+      "partEventCount": 10,
+      "standardPartEventCount": 3,
+      "reworkPartEventCount": 7,
+      "downtimeEventCount": 13,
+      "downtimeOverlapMinutes": 72,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2452,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "sn3orUlVivAAOtzSMlP4BktkasyUYJNz",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-15T17:17:07.776Z",
+      "endedAt": "2026-07-15T17:17:59.439Z",
+      "durationMinutes": 0.86,
+      "quantityProduced": 0,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2740,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-15T17:17:07.783Z",
+        "endedAt": "2026-07-15T17:17:50.335Z",
+        "durationMinutes": 1,
+        "spindleTimeMinutes": 1,
+        "quantityInSession": 0,
+        "actualDowntimeMinutes": 0
+      }
+    ],
+    "partEvents": [],
+    "downtimeEvents": [],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 1,
+      "timeLogSpindleMinutes": 1,
+      "timeLogQuantity": 0,
+      "partEventCount": 0,
+      "standardPartEventCount": 0,
+      "reworkPartEventCount": 0,
+      "downtimeEventCount": 0,
+      "downtimeOverlapMinutes": 0,
+      "hasTelemetryPartEvents": false
+    }
+  },
+  {
+    "run": {
+      "runId": 2455,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "kqFLdrHeT4kWI9nz7SiweQMtUEW3tHHT",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-15T17:17:59.474Z",
+      "endedAt": "2026-07-16T01:19:17.217Z",
+      "durationMinutes": 481.3,
+      "quantityProduced": 3,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2743,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-15T17:17:59.479Z",
+        "endedAt": "2026-07-16T01:19:07.071Z",
+        "durationMinutes": 482,
+        "spindleTimeMinutes": 328,
+        "quantityInSession": 3,
+        "actualDowntimeMinutes": 154
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-15T17:54:43.612Z",
+        "partCount": 2213,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2455
+      },
+      {
+        "sampleTime": "2026-07-15T20:19:53.614Z",
+        "partCount": 2214,
+        "cycleTimeSeconds": 6503,
+        "classification": "STANDARD",
+        "productionRunId": 2455
+      },
+      {
+        "sampleTime": "2026-07-15T23:05:03.667Z",
+        "partCount": 2215,
+        "cycleTimeSeconds": 6502,
+        "classification": "STANDARD",
+        "productionRunId": 2455
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 69928,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T17:39:00.000Z",
+        "endedAt": "2026-07-15T17:48:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 9,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69934,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T17:54:00.000Z",
+        "endedAt": "2026-07-15T18:30:00.000Z",
+        "durationMinutes": 36,
+        "overlapMinutes": 36,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 69985,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T20:19:00.000Z",
+        "endedAt": "2026-07-15T20:31:00.000Z",
+        "durationMinutes": 12,
+        "overlapMinutes": 12,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70020,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T22:13:00.000Z",
+        "endedAt": "2026-07-15T22:19:00.000Z",
+        "durationMinutes": 6,
+        "overlapMinutes": 6,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70022,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T22:20:00.000Z",
+        "endedAt": "2026-07-15T22:48:00.000Z",
+        "durationMinutes": 28,
+        "overlapMinutes": 28,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70028,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-15T22:49:00.000Z",
+        "endedAt": "2026-07-15T22:58:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 9,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70034,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-15T23:05:00.000Z",
+        "endedAt": "2026-07-15T23:59:00.000Z",
+        "durationMinutes": 54,
+        "overlapMinutes": 54,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 482,
+      "timeLogSpindleMinutes": 328,
+      "timeLogQuantity": 3,
+      "partEventCount": 3,
+      "standardPartEventCount": 3,
+      "reworkPartEventCount": 0,
+      "downtimeEventCount": 7,
+      "downtimeOverlapMinutes": 154,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2464,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "3vKVszwvt8IiyQRSdOt6Ryarai5hdq6I",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-16T01:19:17.252Z",
+      "endedAt": "2026-07-16T08:57:48.708Z",
+      "durationMinutes": 458.52,
+      "quantityProduced": 3,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2752,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-16T01:19:17.258Z",
+        "endedAt": "2026-07-16T08:57:43.295Z",
+        "durationMinutes": 459,
+        "spindleTimeMinutes": 380,
+        "quantityInSession": 3,
+        "actualDowntimeMinutes": 79
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-16T01:52:03.612Z",
+        "partCount": 2216,
+        "cycleTimeSeconds": 6502,
+        "classification": "STANDARD",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T02:11:23.613Z",
+        "partCount": 2217,
+        "cycleTimeSeconds": 57,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T02:19:43.612Z",
+        "partCount": 2218,
+        "cycleTimeSeconds": 374,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T02:22:33.615Z",
+        "partCount": 2219,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T02:25:08.613Z",
+        "partCount": 2220,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T02:30:08.612Z",
+        "partCount": 2221,
+        "cycleTimeSeconds": 58,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T04:26:23.617Z",
+        "partCount": 2222,
+        "cycleTimeSeconds": 6502,
+        "classification": "STANDARD",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T04:36:38.615Z",
+        "partCount": 2223,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T06:44:23.612Z",
+        "partCount": 2224,
+        "cycleTimeSeconds": 6501,
+        "classification": "STANDARD",
+        "productionRunId": 2464
+      },
+      {
+        "sampleTime": "2026-07-16T06:49:48.613Z",
+        "partCount": 2225,
+        "cycleTimeSeconds": 56,
+        "classification": "REWORK",
+        "productionRunId": 2464
+      }
+    ],
+    "downtimeEvents": [
+      {
+        "downtimeEventId": 70072,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-16T01:41:00.000Z",
+        "endedAt": "2026-07-16T01:45:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70076,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T01:52:00.000Z",
+        "endedAt": "2026-07-16T02:10:00.000Z",
+        "durationMinutes": 18,
+        "overlapMinutes": 18,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70082,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T02:25:00.000Z",
+        "endedAt": "2026-07-16T02:29:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70085,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T02:30:00.000Z",
+        "endedAt": "2026-07-16T02:35:00.000Z",
+        "durationMinutes": 5,
+        "overlapMinutes": 5,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70109,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-16T04:17:00.000Z",
+        "endedAt": "2026-07-16T04:20:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70114,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T04:26:00.000Z",
+        "endedAt": "2026-07-16T04:35:00.000Z",
+        "durationMinutes": 9,
+        "overlapMinutes": 9,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70124,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T04:36:00.000Z",
+        "endedAt": "2026-07-16T04:52:00.000Z",
+        "durationMinutes": 16,
+        "overlapMinutes": 16,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70162,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-16T06:35:00.000Z",
+        "endedAt": "2026-07-16T06:38:00.000Z",
+        "durationMinutes": 3,
+        "overlapMinutes": 3,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70166,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T06:44:00.000Z",
+        "endedAt": "2026-07-16T06:48:00.000Z",
+        "durationMinutes": 4,
+        "overlapMinutes": 4,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70167,
+        "source": "auto",
+        "reason": "Stopped",
+        "category": "performance",
+        "startedAt": "2026-07-16T06:49:00.000Z",
+        "endedAt": "2026-07-16T06:57:00.000Z",
+        "durationMinutes": 8,
+        "overlapMinutes": 8,
+        "productionRunId": null
+      },
+      {
+        "downtimeEventId": 70210,
+        "source": "auto",
+        "reason": "Ready",
+        "category": "performance",
+        "startedAt": "2026-07-16T08:39:00.000Z",
+        "endedAt": "2026-07-16T08:44:00.000Z",
+        "durationMinutes": 5,
+        "overlapMinutes": 5,
+        "productionRunId": null
+      }
+    ],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 459,
+      "timeLogSpindleMinutes": 380,
+      "timeLogQuantity": 3,
+      "partEventCount": 10,
+      "standardPartEventCount": 3,
+      "reworkPartEventCount": 7,
+      "downtimeEventCount": 11,
+      "downtimeOverlapMinutes": 79,
+      "hasTelemetryPartEvents": true
+    }
+  },
+  {
+    "run": {
+      "runId": 2487,
+      "scheduledOperationId": 2027,
+      "status": "completed",
+      "operatorId": "SliQCdUJhNVg2QDVNAvXmVqvDNndk1j3",
+      "machineId": 16,
+      "machineName": "VMC-17",
+      "organizationSlug": "cyient",
+      "startedAt": "2026-07-16T08:57:48.742Z",
+      "endedAt": "2026-07-16T10:33:29.196Z",
+      "durationMinutes": 95.67,
+      "quantityProduced": 1,
+      "actualDowntimeMinutes": 0,
+      "totalDowntimeMinutes": 0
+    },
+    "timeLogs": [
+      {
+        "timeLogId": 2771,
+        "eventType": "production",
+        "status": "completed",
+        "startedAt": "2026-07-16T08:57:48.748Z",
+        "endedAt": "2026-07-16T10:33:23.985Z",
+        "durationMinutes": 96,
+        "spindleTimeMinutes": 96,
+        "quantityInSession": 1,
+        "actualDowntimeMinutes": 0
+      }
+    ],
+    "partEvents": [
+      {
+        "sampleTime": "2026-07-16T10:33:23.614Z",
+        "partCount": 2226,
+        "cycleTimeSeconds": 6502,
+        "classification": "STANDARD",
+        "productionRunId": 2487
+      }
+    ],
+    "downtimeEvents": [],
+    "machineEvents": [],
+    "facts": {
+      "timeLogDurationMinutes": 96,
+      "timeLogSpindleMinutes": 96,
+      "timeLogQuantity": 1,
+      "partEventCount": 1,
+      "standardPartEventCount": 1,
+      "reworkPartEventCount": 0,
+      "downtimeEventCount": 0,
+      "downtimeOverlapMinutes": 0,
+      "hasTelemetryPartEvents": true
+    }
+  }
+]

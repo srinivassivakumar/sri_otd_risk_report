@@ -1,0 +1,2857 @@
+{
+  "generatedAt": "2026-07-20T09:50:43.595Z",
+  "tools": [
+    {
+      "id": "runCycleProfile",
+      "file": "tools/runCycleProfile.ts",
+      "line": 7,
+      "description": "Returns raw cycle-time data from up to the 10 most recent completed STANDARD runs for the same organization, part, operation number, and exact target quantity across all machines. Use this data to analyze how cycle times evolve during a production run — whether they slow down, speed up, drift, or stay flat. Does not perform any computation or detection.",
+      "inputs": [
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "assignedMachineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "requestedRuns",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "matchingRunsFound",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runs",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cycleTimesSec",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "assignedMachineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "requestedRuns",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "matchingRunsFound",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runs",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cycleTimesSec",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "part_events",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT so.id, so.part_no, so.operation_number, so.operation_name, so.target_quantity, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS assigned_machine_name, so.rework FROM scheduled_operations so LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.id = ? AND so.organization_id = ?",
+        "SELECT pr.id AS production_run_id, pr.actual_start_time, pr.actual_end_time, m.name AS assigned_machine_name FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.part_no = ? AND so.operation_number = ? AND so.target_quantity = ? AND so.rework = false AND pr.status = 'completed' AND pr.actual_end_time IS NOT NULL ORDER BY pr.actual_end_time DESC LIMIT ?",
+        "SELECT pe.production_run_id, pe.sample_time, pe.part_count, pe.cycle_time FROM part_events pe WHERE pe.production_run_id IN ? AND pe.classification = 'STANDARD' AND pe.cycle_time IS NOT NULL AND pe.cycle_time > 0 ORDER BY pe.production_run_id, pe.sample_time, pe.part_count"
+      ],
+      "edgeCases": [
+        "input.expectedPartNo !== undefined && input.expectedPartNo !== target.part_no -> emptyResult();",
+        "target.rework -> emptyResult();",
+        "historyRows.length === 0 -> "
+      ],
+      "tests": [],
+      "business": {
+        "domain": "Cycle-Time Analysis",
+        "businessQuestion": "How does cycle time evolve through comparable production runs?",
+        "users": [
+          "Run cycle profile skill",
+          "Planner"
+        ],
+        "decision": "Assess ramp-up, slowdown, drift, or steady-state behavior before changing the plan.",
+        "meaning": "Returns raw STANDARD cycle-time sequences for up to 10 recent comparable completed runs.",
+        "limitations": [
+          "Comparability requires exact part number, operation number, and target quantity.",
+          "Rework operations are excluded.",
+          "The tool does not detect patterns itself."
+        ],
+        "tuning": [
+          "Should exact target quantity remain mandatory?",
+          "Should comparable machines be grouped or separated?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getRunEvidence",
+      "file": "tools/getRunEvidence.ts",
+      "line": 6,
+      "description": "Returns detailed evidence for one production run: time logs, part events, overlapping downtime, and machine events. It computes factual totals only and does not assign root cause or severity.",
+      "inputs": [
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "organizationSlug",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "eventType",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "spindleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "quantityInSession",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "sampleTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "classification",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "downtimeEventId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "category",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineEventId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "eventType",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "isActive",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "createdAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "timeLogDurationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogSpindleMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "reworkPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "hasTelemetryPartEvents",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "organizationSlug",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "eventType",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "spindleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "quantityInSession",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "sampleTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "classification",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "downtimeEventId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "category",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineEventId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "eventType",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "isActive",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "createdAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "timeLogDurationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogSpindleMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "reworkPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "hasTelemetryPartEvents",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "tables": [
+        "downtime_events",
+        "downtime_reasons",
+        "machine_events",
+        "machines",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "production_time_logs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT pr.id, pr.scheduled_operation_id, pr.status, pr.operator_id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced, pr.actual_downtime_minutes, pr.total_downtime_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = pr.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE pr.organization_id = ? AND pr.id = ? LIMIT 1",
+        "SELECT id, event_type, status, start_time, end_time, duration_minutes, spindle_time_minutes, quantity_in_session, actual_downtime_minutes FROM production_time_logs WHERE organization_id = ? AND production_run_id = ? ORDER BY start_time, id",
+        "SELECT sample_time, part_count, cycle_time, classification, production_run_id FROM part_events WHERE organization_id = ? AND ( production_run_id = ? OR ( scheduled_operation_id = ? AND machine_id = ? AND sample_time >= ? AND sample_time <= ? ) ) ORDER BY sample_time, part_count",
+        "SELECT de.id, de.source, dr.reason, dr.category, de.start_time, de.end_time, de.production_run_id FROM downtime_events de LEFT JOIN downtime_reasons dr ON dr.id = de.reason_id WHERE de.organization_id = ? AND de.machine_id = ? AND ( de.production_run_id = ? OR ( de.start_time < ? AND COALESCE(de.end_time, NOW()) > ? ) ) ORDER BY de.start_time, de.id",
+        "SELECT id, event_type, message, is_active, created_at FROM machine_events WHERE organization_id = ? AND machine_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at, id"
+      ],
+      "edgeCases": [
+        "!run -> "
+      ],
+      "tests": [],
+      "business": {
+        "domain": "Execution Evidence",
+        "businessQuestion": "What factual evidence explains the duration and output of one production run?",
+        "users": [
+          "Cycle-profile skill",
+          "Supervisor",
+          "Analyst"
+        ],
+        "decision": "Choose whether to inspect timing, downtime, part events, or machine events next.",
+        "meaning": "Returns raw evidence and computed totals without assigning root cause or severity.",
+        "limitations": [
+          "Machine events are retrieved by machine and time overlap rules.",
+          "Missing end times reduce duration-based facts."
+        ],
+        "tuning": [
+          "Should machine events be restricted to events created during the run?",
+          "Should duplicate telemetry samples be deduplicated?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getUpcomingUnavailability",
+      "file": "tools/getUpcomingUnavailability.ts",
+      "line": 46,
+      "description": "Returns upcoming machine downtime/unavailability records for a given machine and organization. Each record represents a full-day unavailability with start and end timestamps derived from unavailable_date.",
+      "inputs": [
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machine_unavailabilities"
+      ],
+      "queries": [
+        "SELECT unavailable_date, reason FROM machine_unavailabilities WHERE organization_id = ? AND machine_id = ? AND unavailable_date >= CURRENT_DATE AND unavailable_date <= ?::date ORDER BY unavailable_date ASC"
+      ],
+      "edgeCases": [
+        "value instanceof Date -> value.toISOString().slice(0, 10);"
+      ],
+      "tests": [
+        "tools/getUpcomingUnavailability.test.ts"
+      ],
+      "business": {
+        "domain": "Capacity & Availability",
+        "businessQuestion": "Is the assigned machine unavailable before the operation deadline?",
+        "users": [
+          "OTD risk engine",
+          "Planner"
+        ],
+        "decision": "Identify a future calendar constraint that can make the schedule fragile.",
+        "meaning": "Returns full-day machine unavailability records from today through the requested end date.",
+        "limitations": [
+          "Each record is expanded to a full UTC day.",
+          "The query uses the database current date rather than the caller's current date."
+        ],
+        "tuning": [
+          "Should unavailability have start and end times?",
+          "Should the window start be supplied explicitly?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getOperationProgress",
+      "file": "tools/getOperationProgress.ts",
+      "line": 7,
+      "description": "Returns production progress for a scheduled operation: quantity produced, downtime, actual start time, and average cycle time from recent part events.",
+      "inputs": [],
+      "outputs": [],
+      "tables": [
+        "machines",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT COALESCE(SUM(quantity_produced), 0)::int AS quantity_produced, COALESCE(SUM(actual_downtime_minutes), 0)::int AS actual_downtime_minutes, MIN(actual_start_time) AS actual_start_time FROM production_runs WHERE organization_id = ? AND scheduled_operation_id = ?",
+        "SELECT o.slug AS org_slug, m.name AS machine_name FROM scheduled_operations so JOIN organizations o ON so.organization_id = o.id LEFT JOIN machines m ON so.assigned_machine_id = m.id WHERE so.id = ? AND so.organization_id = ?",
+        "SELECT AVG(cycle_time) AS avg_cycle_time FROM ( SELECT pe.cycle_time FROM part_events pe WHERE pe.scheduled_operation_id = ? AND pe.organization_id = ? AND pe.machine_id = ? AND pe.classification = 'STANDARD' AND pe.cycle_time IS NOT NULL AND pe.cycle_time > 0 ORDER BY pe.sample_time DESC LIMIT ? ) recent"
+      ],
+      "edgeCases": [],
+      "tests": [
+        "tools/getOperationProgress.test.ts"
+      ],
+      "business": {
+        "domain": "Execution Progress",
+        "businessQuestion": "How far has this operation progressed, and what pace is it currently showing?",
+        "users": [
+          "OTD risk engine",
+          "Supervisor"
+        ],
+        "decision": "Compare current production pace with the remaining schedule.",
+        "meaning": "Combines production-run progress with the most recent standard cycle-time samples.",
+        "limitations": [
+          "Average cycle time uses the latest 20 positive STANDARD part events.",
+          "No machine row means no observed cycle-time estimate."
+        ],
+        "tuning": [
+          "Is 20 samples appropriate for every operation?",
+          "Should rework or machine changes affect the sample window?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getUpstreamChainStatus",
+      "file": "tools/getUpstreamChainStatus.ts",
+      "line": 5,
+      "description": "Checks whether any upstream operations in the same work order are incomplete, which would block this operation from progressing.",
+      "inputs": [
+        {
+          "name": "operation_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operation_number",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "operation_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operation_number",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "tables": [
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT operation_name, operation_number, status FROM scheduled_operations WHERE work_order_ref = ? AND organization_id = ? AND operation_number < ? AND status != 'completed' ORDER BY operation_number LIMIT 1"
+      ],
+      "edgeCases": [
+        "!blockingOperation -> isBlocked: false, blockingOperation: null };"
+      ],
+      "tests": [
+        "tools/getUpstreamChainStatus.test.ts"
+      ],
+      "business": {
+        "domain": "Dependencies & Flow",
+        "businessQuestion": "Is this operation blocked by an incomplete earlier operation?",
+        "users": [
+          "OTD risk engine",
+          "Planner",
+          "Supervisor"
+        ],
+        "decision": "Separate intrinsic execution risk from dependency-driven delay.",
+        "meaning": "Finds the first incomplete lower-numbered operation in the same work order.",
+        "limitations": [
+          "Operation order is represented by operation_number.",
+          "A dependency is inferred from incomplete status, not actual material movement."
+        ],
+        "tuning": [
+          "Should cancelled or blocked statuses be treated specially?",
+          "Should dependencies be explicit rather than inferred from operation number?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "generateOtdRiskHtml",
+      "file": "tools/generateOtdRiskHtml.ts",
+      "line": 300,
+      "description": "Generates a static HTML page showing at-risk operations grouped by machine. Takes the structured output from the OTD risk agent and writes a styled HTML file.",
+      "inputs": [
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "severity",
+          "type": "union",
+          "required": true
+        },
+        {
+          "name": "explanation",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "tables": [
+        "machines",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT so.id, so.work_order_ref, so.part_no, so.operation_name, so.planned_finish_date, m.name AS machine_name FROM scheduled_operations so LEFT JOIN machines m ON so.assigned_machine_id = m.id WHERE so.id = ANY(?) AND so.organization_id = ?"
+      ],
+      "edgeCases": [
+        "assessments.length === 0 -> outputPath, operationsWritten: 0, machinesWritten: 0 };",
+        "existing -> "
+      ],
+      "tests": [
+        "tools/generateOtdRiskHtml.test.ts"
+      ],
+      "business": {
+        "domain": "Reporting",
+        "businessQuestion": "Which operations and machines need attention in the current OTD risk report?",
+        "users": [
+          "Management",
+          "Planner",
+          "Supervisor"
+        ],
+        "decision": "Review and prioritize flagged operations for recovery action.",
+        "meaning": "Enriches risk assessments and renders a static HTML report grouped by machine.",
+        "limitations": [
+          "The report is a presentation artifact, not the source of risk calculations.",
+          "HTML escaping protects displayed data but does not add new risk logic."
+        ],
+        "tuning": [
+          "Should the report show evidence and confidence alongside severity?",
+          "Should reports be generated for a configurable date range?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getOperationContext",
+      "file": "tools/getOperationContext.ts",
+      "line": 6,
+      "description": "Returns plan and run context for one scheduled operation. This is an evidence seed tool: it identifies the planned operation, assigned machine, target, estimates, and related production runs without assigning a diagnosis.",
+      "inputs": [
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "rework",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedStartDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "plannedFinishDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedSetupTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "assignedMachineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeMinutes",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "rework",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedStartDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "plannedFinishDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedSetupTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "assignedMachineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "actualDowntimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeMinutes",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT so.id, so.work_order_ref, so.part_no, so.operation_number, so.operation_name, so.status, so.rework, so.target_quantity, so.planned_start_date, so.planned_finish_date, so.estimated_cycle_time_minutes, so.estimated_setup_time_minutes, so.assigned_machine_id, m.name AS assigned_machine_name FROM scheduled_operations so LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.id = ? LIMIT 1",
+        "SELECT so.id, so.work_order_ref, so.part_no, so.operation_number, so.operation_name, so.status, so.rework, so.target_quantity, so.planned_start_date, so.planned_finish_date, so.estimated_cycle_time_minutes, so.estimated_setup_time_minutes, so.assigned_machine_id, m.name AS assigned_machine_name FROM scheduled_operations so LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.work_order_ref = ? AND so.part_no = ? AND so.operation_number = ? LIMIT 1",
+        "SELECT id, status, operator_id, actual_start_time, actual_end_time, quantity_produced, actual_downtime_minutes, total_downtime_minutes FROM production_runs WHERE organization_id = ? AND scheduled_operation_id = ? ORDER BY actual_start_time, id"
+      ],
+      "edgeCases": [
+        "!row -> operation: null, runs: [] };"
+      ],
+      "tests": [],
+      "business": {
+        "domain": "Plan & Run Context",
+        "businessQuestion": "What was planned for this operation, and what has happened so far?",
+        "users": [
+          "Planner",
+          "Supervisor",
+          "Risk analyst"
+        ],
+        "decision": "Choose the next evidence to inspect before diagnosing a problem.",
+        "meaning": "Provides factual plan and run context. It does not assign a cause or recommendation.",
+        "limitations": [
+          "A missing operation returns a null operation and no runs.",
+          "Run-level downtime depends on values recorded in production_runs."
+        ],
+        "tuning": [
+          "Should history be limited by date or run status?",
+          "Should operator and machine master data be enriched here?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "computeOperationRiskFeatures",
+      "file": "tools/computeOperationRiskFeatures.ts",
+      "line": 230,
+      "description": "Collects deterministic delivery-risk features for one open scheduled operation without assigning a risk verdict or severity.",
+      "inputs": [],
+      "outputs": [],
+      "tables": [],
+      "queries": [],
+      "edgeCases": [],
+      "tests": [
+        "tools/computeOperationRiskFeatures.test.ts"
+      ],
+      "business": {
+        "domain": "OTD Risk",
+        "businessQuestion": "Which open operations are likely to miss their planned finish, and why?",
+        "users": [
+          "Management",
+          "Planner",
+          "Supervisor"
+        ],
+        "decision": "Prioritize risk, investigate causes, and decide whether recovery action is needed.",
+        "meaning": "Combines open-operation context, current pace, available capacity, upstream blocking, and future unavailability into structured risk features.",
+        "limitations": [
+          "Projected finish is based on current or estimated cycle time.",
+          "It is a recommendation input, not an automatic control decision."
+        ],
+        "tuning": [
+          "How should risk thresholds be calibrated?",
+          "Should capacity shortfall and dependency blockage have separate severity weights?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getTimeWindowContext",
+      "file": "tools/getTimeWindowContext.ts",
+      "line": 13,
+      "description": "Returns shift, break, holiday, weekly-off, and machine-unavailability context for a time window. It computes factual overlap minutes so the LLM can decide whether long run duration is explained by calendar or availability context.",
+      "inputs": [
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "shiftId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "breakId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "shiftId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "shiftOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "breakOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "holidayCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "weeklyOffCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineUnavailabilityCount",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "shiftId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "breakId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "shiftId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "overlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "shiftOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "breakOverlapMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "holidayCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "weeklyOffCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineUnavailabilityCount",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "tables": [
+        "holiday_calendars",
+        "holiday_dates",
+        "machine_unavailabilities",
+        "shift_breaks",
+        "shifts",
+        "weekly_off_rules"
+      ],
+      "queries": [
+        "SELECT id, name, start_local, duration_minutes FROM shifts WHERE organization_id = ? AND is_active = true ORDER BY start_local, id",
+        "SELECT id, break_name, shift_id, start_minutes_from_shift_start, duration_minutes FROM shift_breaks WHERE organization_id = ? ORDER BY shift_id, break_order, id",
+        "SELECT id, name, effective_from, effective_to FROM holiday_calendars WHERE organization_id = ? AND deleted_at IS NULL AND effective_from <= ? AND effective_to >= ?",
+        "SELECT machine_id, unavailable_date, reason FROM machine_unavailabilities WHERE organization_id = ? AND machine_id = ? AND unavailable_date >= ? AND unavailable_date <= ? ORDER BY unavailable_date",
+        "SELECT calendar_id, name, date FROM holiday_dates WHERE calendar_id IN ? AND date >= ? AND date <= ? ORDER BY date, calendar_id",
+        "SELECT calendar_id, weekday FROM weekly_off_rules WHERE calendar_id IN ? ORDER BY calendar_id, weekday"
+      ],
+      "edgeCases": [
+        "windowStart >= windowEnd -> ",
+        "weeklyCursor.getDay() === row.weekday -> "
+      ],
+      "tests": [],
+      "business": {
+        "domain": "Calendar Context",
+        "businessQuestion": "Could the calendar or machine availability explain an inflated run duration?",
+        "users": [
+          "Cycle-profile skill",
+          "Planner"
+        ],
+        "decision": "Avoid misclassifying calendar loss as process-cycle inefficiency.",
+        "meaning": "Returns shifts, breaks, holidays, weekly offs, machine unavailability, and overlap facts for a time window.",
+        "limitations": [
+          "Invalid windows return empty context and zero facts.",
+          "Local shift times are interpreted using JavaScript Date behavior."
+        ],
+        "tuning": [
+          "Should timezone be explicit in the input?",
+          "Should machine unavailability include partial-day intervals?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "sayHello",
+      "file": "tools/sayHello.ts",
+      "line": 4,
+      "description": "Returns a greeting with the current timestamp.",
+      "inputs": [],
+      "outputs": [],
+      "tables": [],
+      "queries": [],
+      "edgeCases": [],
+      "tests": [],
+      "business": {
+        "domain": "Developer Utilities",
+        "businessQuestion": "Is the tool runtime available and responding?",
+        "users": [
+          "Developer"
+        ],
+        "decision": "Verify a minimal tool invocation.",
+        "meaning": "Returns a greeting and current timestamp.",
+        "limitations": [
+          "It has no manufacturing or database meaning."
+        ],
+        "tuning": [
+          "Should this remain as a runtime smoke-test tool?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "calculatePartDowntime",
+      "file": "tools/calculatePartDowntime.ts",
+      "line": 80,
+      "description": "Calculates per-part cycle duration and downtime for STANDARD considered cycles across production runs. Downtime = cycle duration - machine cycle time. Setup downtime is first-cycle pre-machine time, inter-cycle downtime is load/unload between STANDARD cycles, intra-cycle downtime is interruption inside the machine cycle window, and REWORK elapsed time is excluded.",
+      "inputs": [
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "expectedCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "parts",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "partIndex",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "sampleTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "classification",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineCycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "expectedCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cycleStart",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "cycleEnd",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "setupDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "interCycleDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "intraCycleDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "excludedReworkSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "fallbackMethod",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "aggregate",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDurationSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalMachineCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalExpectedSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalSetupDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalInterCycleDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalIntraCycleDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalExcludedReworkSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "totalGainSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "totalLossSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "avgCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "avgDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "efficiencyPercent",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startTime",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "endTime",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "expectedCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "parts",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "partIndex",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "sampleTime",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "classification",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineCycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "expectedCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cycleStart",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "cycleEnd",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "cycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "setupDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "interCycleDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "intraCycleDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "excludedReworkSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "downtimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "fallbackMethod",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "aggregate",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "partCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDurationSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalMachineCycleTimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalExpectedSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalSetupDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalInterCycleDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalIntraCycleDowntimeSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalExcludedReworkSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "totalGainSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "totalLossSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "avgCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "avgDowntimeSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "efficiencyPercent",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT slug FROM organizations WHERE id = ? LIMIT 1",
+        "SELECT pe.sample_time, pe.part_count, pe.classification, pe.cycle_time, pe.production_run_id, pe.machine_id FROM part_events pe WHERE pe.organization_id = ? AND pe.part_no = ? AND pe.operation_number = ? AND pe.production_run_id IS NOT NULL AND pe.sample_time >= ? AND pe.sample_time <= ? ORDER BY pe.sample_time LIMIT ?",
+        "SELECT pe.sample_time, pe.part_count, pe.classification, pe.cycle_time, pe.production_run_id, pe.machine_id FROM part_events pe WHERE pe.organization_id = ? AND pe.part_no = ? AND pe.operation_number = ? AND pe.production_run_id IS NOT NULL AND pe.sample_time >= ? ORDER BY pe.sample_time LIMIT ?",
+        "SELECT pe.sample_time, pe.part_count, pe.classification, pe.cycle_time, pe.production_run_id, pe.machine_id FROM part_events pe WHERE pe.organization_id = ? AND pe.part_no = ? AND pe.operation_number = ? AND pe.production_run_id IS NOT NULL AND pe.sample_time <= ? ORDER BY pe.sample_time LIMIT ?",
+        "SELECT pe.sample_time, pe.part_count, pe.classification, pe.cycle_time, pe.production_run_id, pe.machine_id FROM part_events pe WHERE pe.organization_id = ? AND pe.part_no = ? AND pe.operation_number = ? AND pe.production_run_id IS NOT NULL ORDER BY pe.sample_time LIMIT ?",
+        "SELECT pr.id AS production_run_id, pr.actual_start_time, pr.actual_end_time, so.estimated_cycle_time_minutes, so.work_order_ref, m.name AS machine_name FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE pr.id IN ?",
+        "SELECT op_date::text AS time, availability FROM metrics_availability_15s WHERE machine_id = ? AND organization_id = ? AND op_date >= ? AND op_date <= ? ORDER BY op_date ASC"
+      ],
+      "edgeCases": [
+        "interval <= 0 -> cursor - remaining;",
+        "consideredPartEvents.length === 0 -> "
+      ],
+      "tests": [
+        "tools/calculatePartDowntime.test.ts"
+      ],
+      "business": {
+        "domain": "Loss Analysis",
+        "businessQuestion": "Where did time accumulate between or during part cycles?",
+        "users": [
+          "Run cycle profile skill",
+          "Supervisor"
+        ],
+        "decision": "Separate cycle behavior from inter-cycle, intra-cycle, and rework-related loss.",
+        "meaning": "Decomposes part-event timing into factual downtime and gain/loss totals.",
+        "limitations": [
+          "Classification determines which events count as standard cycles.",
+          "Results depend on telemetry sequence quality."
+        ],
+        "tuning": [
+          "How should missing or duplicated part counts be handled?",
+          "Should downtime thresholds vary by operation?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getOpenOperations",
+      "file": "tools/getOpenOperations.ts",
+      "line": 18,
+      "description": "Returns the list of operations that are still ",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedStartDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "plannedFinishDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "id",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedStartDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "plannedFinishDate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "assignedMachineId",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "tables": [
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT so.id, so.work_order_ref, so.part_no, so.operation_name, so.operation_number, so.target_quantity, so.planned_start_date, so.planned_finish_date, so.estimated_cycle_time_minutes, so.assigned_machine_id FROM scheduled_operations so LEFT JOIN production_runs pr ON so.id = pr.scheduled_operation_id AND pr.status IN ('active', 'paused') WHERE so.organization_id = ? AND so.status NOT IN ('cancelled', 'completed') AND (so.status IN ('scheduled', 'released') OR pr.id IS NOT NULL) ORDER BY so.planned_finish_date ASC"
+      ],
+      "edgeCases": [],
+      "tests": [
+        "tools/getOpenOperations.test.ts"
+      ],
+      "business": {
+        "domain": "Planning & Scheduling",
+        "businessQuestion": "Which operations are still active or schedulable?",
+        "users": [
+          "OTD risk engine",
+          "Planner",
+          "Supervisor"
+        ],
+        "decision": "Select the operations that need current risk assessment.",
+        "meaning": "Returns operations that are scheduled, released, or have an active or paused run.",
+        "limitations": [
+          "Cancelled and completed operations are excluded.",
+          "The definition of open is based on status and active run state."
+        ],
+        "tuning": [
+          "Should other statuses count as open?",
+          "Should the result include a configurable planning horizon?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getPartOperationHistory",
+      "file": "tools/getPartOperationHistory.ts",
+      "line": 6,
+      "description": "Returns historical plan/run/part-event evidence for a part and operation number. Use it to compare whether an issue recurs across runs, machines, or operators. It returns factual history and summary counts, not recommendations.",
+      "inputs": [
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogDurationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogSpindleMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "reworkPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "avgCycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "scheduledOperationId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "workOrderRef",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "targetQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "estimatedCycleTimeMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "operatorId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "endedAt",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "durationMinutes",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogQuantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogDurationMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "timeLogSpindleMinutes",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "reworkPartEventCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "avgCycleTimeSeconds",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "production_time_logs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT so.id AS scheduled_operation_id, so.work_order_ref, so.operation_name, so.target_quantity, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug, pr.id AS run_id, pr.operator_id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = so.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.part_no = ? AND so.operation_number = ? AND so.target_quantity = ? AND so.assigned_machine_id = ? ORDER BY pr.actual_start_time DESC, pr.id DESC LIMIT ?",
+        "SELECT so.id AS scheduled_operation_id, so.work_order_ref, so.operation_name, so.target_quantity, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug, pr.id AS run_id, pr.operator_id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = so.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.part_no = ? AND so.operation_number = ? AND so.target_quantity = ? ORDER BY pr.actual_start_time DESC, pr.id DESC LIMIT ?",
+        "SELECT so.id AS scheduled_operation_id, so.work_order_ref, so.operation_name, so.target_quantity, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug, pr.id AS run_id, pr.operator_id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = so.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.part_no = ? AND so.operation_number = ? AND so.assigned_machine_id = ? ORDER BY pr.actual_start_time DESC, pr.id DESC LIMIT ?",
+        "SELECT so.id AS scheduled_operation_id, so.work_order_ref, so.operation_name, so.target_quantity, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug, pr.id AS run_id, pr.operator_id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = so.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE so.organization_id = ? AND so.part_no = ? AND so.operation_number = ? ORDER BY pr.actual_start_time DESC, pr.id DESC LIMIT ?",
+        "SELECT production_run_id, COALESCE(SUM(quantity_in_session), 0)::int AS time_log_quantity, COALESCE(SUM(duration_minutes), 0)::int AS time_log_duration_minutes, COALESCE(SUM(spindle_time_minutes), 0)::int AS time_log_spindle_minutes FROM production_time_logs WHERE organization_id = ? AND production_run_id IN ? GROUP BY production_run_id",
+        "SELECT production_run_id, COUNT(*)::int AS part_event_count, COUNT(*) FILTER (WHERE classification = 'STANDARD')::int AS standard_part_event_count, COUNT(*) FILTER (WHERE classification = 'REWORK')::int AS rework_part_event_count, AVG(cycle_time) FILTER ( WHERE classification = 'STANDARD' AND cycle_time IS NOT NULL AND cycle_time > 0 ) AS avg_cycle_time_seconds FROM part_events WHERE production_run_id IN ? GROUP BY production_run_id"
+      ],
+      "edgeCases": [
+        "runRows.length === 0 -> "
+      ],
+      "tests": [],
+      "business": {
+        "domain": "Historical Performance",
+        "businessQuestion": "Does this part-operation behavior recur across prior runs, machines, or operators?",
+        "users": [
+          "Cycle-profile skill",
+          "Planner",
+          "Supervisor"
+        ],
+        "decision": "Decide whether a planning assumption is supported by repeatable history.",
+        "meaning": "Returns factual historical run, time-log, part-event, output, and cycle-time evidence.",
+        "limitations": [
+          "History is capped at 50 runs.",
+          "The matching behavior changes when target quantity and machine filters are supplied."
+        ],
+        "tuning": [
+          "Should similarity include part families or only exact part numbers?",
+          "Should history be weighted by recency?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "getRemainingCapacity",
+      "file": "tools/getRemainingCapacity.ts",
+      "line": 98,
+      "description": "Computes the actual working hours available on a machine between two timestamps. Takes into account shifts, breaks, holidays, weekly offs, and machine unavailability with prorated partial overlaps.",
+      "inputs": [],
+      "outputs": [],
+      "tables": [
+        "account",
+        "holiday_calendars",
+        "holiday_dates",
+        "machine_unavailabilities",
+        "shift_breaks",
+        "shifts",
+        "weekly_off_rules"
+      ],
+      "queries": [
+        "SELECT id, name, start_local, duration_minutes FROM shifts WHERE organization_id = ? AND is_active = true ORDER BY start_local",
+        "SELECT shift_id, start_minutes_from_shift_start, duration_minutes FROM shift_breaks WHERE organization_id = ?",
+        "SELECT id FROM holiday_calendars WHERE organization_id = ? AND deleted_at IS NULL AND effective_from <= ? AND effective_to >= ?",
+        "SELECT weekday FROM weekly_off_rules WHERE calendar_id = ?",
+        "SELECT date FROM holiday_dates WHERE calendar_id = ?",
+        "SELECT unavailable_date FROM machine_unavailabilities WHERE organization_id = ? AND machine_id = ? AND unavailable_date >= ? AND unavailable_date <= ?"
+      ],
+      "edgeCases": [
+        "value instanceof Date -> dateStr(value);",
+        "windowStart >= windowEnd -> remainingAvailableHours: 0 };"
+      ],
+      "tests": [
+        "tools/getRemainingCapacity.test.ts"
+      ],
+      "business": {
+        "domain": "Capacity & Availability",
+        "businessQuestion": "How much usable calendar time remains on a machine?",
+        "users": [
+          "Planner",
+          "OTD risk engine"
+        ],
+        "decision": "Escalate, resequence, or compare the operation with available capacity.",
+        "meaning": "Calculates calendar-derived working hours after shifts, breaks, holidays, weekly offs, and machine unavailability.",
+        "limitations": [
+          "This is available time, not guaranteed productive output.",
+          "Unexpected breakdowns and operator availability are not modeled."
+        ],
+        "tuning": [
+          "How should overnight shifts and time zones be represented?",
+          "Should planned work already occupying the machine reduce capacity?"
+        ]
+      },
+      "metadataStatus": "complete"
+    }
+  ],
+  "edges": [
+    {
+      "source": "runCycleProfile",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "runCycleProfile",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "runCycleProfile",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "runCycleProfile",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "downtime_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "downtime_reasons",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "machine_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "production_time_logs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRunEvidence",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getUpcomingUnavailability",
+      "target": "machine_unavailabilities",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationProgress",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationProgress",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationProgress",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationProgress",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationProgress",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getUpstreamChainStatus",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "generateOtdRiskHtml",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "generateOtdRiskHtml",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationContext",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationContext",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOperationContext",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "holiday_calendars",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "holiday_dates",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "machine_unavailabilities",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "shift_breaks",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "shifts",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getTimeWindowContext",
+      "target": "weekly_off_rules",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "calculatePartDowntime",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "calculatePartDowntime",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "calculatePartDowntime",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "calculatePartDowntime",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "calculatePartDowntime",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOpenOperations",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getOpenOperations",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "production_time_logs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getPartOperationHistory",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "account",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "holiday_calendars",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "holiday_dates",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "machine_unavailabilities",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "shift_breaks",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "shifts",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "getRemainingCapacity",
+      "target": "weekly_off_rules",
+      "kind": "table-lineage"
+    }
+  ],
+  "missingBusinessMetadata": [],
+  "toolIds": [
+    "runCycleProfile",
+    "getRunEvidence",
+    "getUpcomingUnavailability",
+    "getOperationProgress",
+    "getUpstreamChainStatus",
+    "generateOtdRiskHtml",
+    "getOperationContext",
+    "computeOperationRiskFeatures",
+    "getTimeWindowContext",
+    "sayHello",
+    "calculatePartDowntime",
+    "getOpenOperations",
+    "getPartOperationHistory",
+    "getRemainingCapacity"
+  ]
+}

@@ -1430,7 +1430,7 @@ function buildHtml(tables: TableDoc[], views: GraphView[]): string {
 
     const state = {
       viewId: "strict",
-      selectedNodeId: null,
+      selectedNodeId: new URLSearchParams(window.location.hash.slice(1)).get("table"),
       selectedEdgeId: null,
       query: "",
     };
@@ -1773,6 +1773,13 @@ function buildHtml(tables: TableDoc[], views: GraphView[]): string {
     searchInput.addEventListener("input", (event) => {
       state.query = event.target.value;
       state.selectedNodeId = null;
+      state.selectedEdgeId = null;
+      render();
+      renderInspector();
+    });
+
+    window.addEventListener("hashchange", () => {
+      state.selectedNodeId = new URLSearchParams(window.location.hash.slice(1)).get("table");
       state.selectedEdgeId = null;
       render();
       renderInspector();

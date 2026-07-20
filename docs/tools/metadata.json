@@ -1,0 +1,128 @@
+{
+  "getOperationContext": {
+    "domain": "Plan & Run Context",
+    "businessQuestion": "What was planned for this operation, and what has happened so far?",
+    "users": ["Planner", "Supervisor", "Risk analyst"],
+    "decision": "Choose the next evidence to inspect before diagnosing a problem.",
+    "meaning": "Provides factual plan and run context. It does not assign a cause or recommendation.",
+    "limitations": ["A missing operation returns a null operation and no runs.", "Run-level downtime depends on values recorded in production_runs."],
+    "tuning": ["Should history be limited by date or run status?", "Should operator and machine master data be enriched here?"]
+  },
+  "getOpenOperations": {
+    "domain": "Planning & Scheduling",
+    "businessQuestion": "Which operations are still active or schedulable?",
+    "users": ["OTD risk engine", "Planner", "Supervisor"],
+    "decision": "Select the operations that need current risk assessment.",
+    "meaning": "Returns operations that are scheduled, released, or have an active or paused run.",
+    "limitations": ["Cancelled and completed operations are excluded.", "The definition of open is based on status and active run state."],
+    "tuning": ["Should other statuses count as open?", "Should the result include a configurable planning horizon?"]
+  },
+  "getOperationProgress": {
+    "domain": "Execution Progress",
+    "businessQuestion": "How far has this operation progressed, and what pace is it currently showing?",
+    "users": ["OTD risk engine", "Supervisor"],
+    "decision": "Compare current production pace with the remaining schedule.",
+    "meaning": "Combines production-run progress with the most recent standard cycle-time samples.",
+    "limitations": ["Average cycle time uses the latest 20 positive STANDARD part events.", "No machine row means no observed cycle-time estimate."],
+    "tuning": ["Is 20 samples appropriate for every operation?", "Should rework or machine changes affect the sample window?"]
+  },
+  "getRemainingCapacity": {
+    "domain": "Capacity & Availability",
+    "businessQuestion": "How much usable calendar time remains on a machine?",
+    "users": ["Planner", "OTD risk engine"],
+    "decision": "Escalate, resequence, or compare the operation with available capacity.",
+    "meaning": "Calculates calendar-derived working hours after shifts, breaks, holidays, weekly offs, and machine unavailability.",
+    "limitations": ["This is available time, not guaranteed productive output.", "Unexpected breakdowns and operator availability are not modeled."],
+    "tuning": ["How should overnight shifts and time zones be represented?", "Should planned work already occupying the machine reduce capacity?"]
+  },
+  "getUpcomingUnavailability": {
+    "domain": "Capacity & Availability",
+    "businessQuestion": "Is the assigned machine unavailable before the operation deadline?",
+    "users": ["OTD risk engine", "Planner"],
+    "decision": "Identify a future calendar constraint that can make the schedule fragile.",
+    "meaning": "Returns full-day machine unavailability records from today through the requested end date.",
+    "limitations": ["Each record is expanded to a full UTC day.", "The query uses the database current date rather than the caller's current date."],
+    "tuning": ["Should unavailability have start and end times?", "Should the window start be supplied explicitly?"]
+  },
+  "getUpstreamChainStatus": {
+    "domain": "Dependencies & Flow",
+    "businessQuestion": "Is this operation blocked by an incomplete earlier operation?",
+    "users": ["OTD risk engine", "Planner", "Supervisor"],
+    "decision": "Separate intrinsic execution risk from dependency-driven delay.",
+    "meaning": "Finds the first incomplete lower-numbered operation in the same work order.",
+    "limitations": ["Operation order is represented by operation_number.", "A dependency is inferred from incomplete status, not actual material movement."],
+    "tuning": ["Should cancelled or blocked statuses be treated specially?", "Should dependencies be explicit rather than inferred from operation number?"]
+  },
+  "getPartOperationHistory": {
+    "domain": "Historical Performance",
+    "businessQuestion": "Does this part-operation behavior recur across prior runs, machines, or operators?",
+    "users": ["Cycle-profile skill", "Planner", "Supervisor"],
+    "decision": "Decide whether a planning assumption is supported by repeatable history.",
+    "meaning": "Returns factual historical run, time-log, part-event, output, and cycle-time evidence.",
+    "limitations": ["History is capped at 50 runs.", "The matching behavior changes when target quantity and machine filters are supplied."],
+    "tuning": ["Should similarity include part families or only exact part numbers?", "Should history be weighted by recency?"]
+  },
+  "getRunEvidence": {
+    "domain": "Execution Evidence",
+    "businessQuestion": "What factual evidence explains the duration and output of one production run?",
+    "users": ["Cycle-profile skill", "Supervisor", "Analyst"],
+    "decision": "Choose whether to inspect timing, downtime, part events, or machine events next.",
+    "meaning": "Returns raw evidence and computed totals without assigning root cause or severity.",
+    "limitations": ["Machine events are retrieved by machine and time overlap rules.", "Missing end times reduce duration-based facts."],
+    "tuning": ["Should machine events be restricted to events created during the run?", "Should duplicate telemetry samples be deduplicated?"]
+  },
+  "getTimeWindowContext": {
+    "domain": "Calendar Context",
+    "businessQuestion": "Could the calendar or machine availability explain an inflated run duration?",
+    "users": ["Cycle-profile skill", "Planner"],
+    "decision": "Avoid misclassifying calendar loss as process-cycle inefficiency.",
+    "meaning": "Returns shifts, breaks, holidays, weekly offs, machine unavailability, and overlap facts for a time window.",
+    "limitations": ["Invalid windows return empty context and zero facts.", "Local shift times are interpreted using JavaScript Date behavior."],
+    "tuning": ["Should timezone be explicit in the input?", "Should machine unavailability include partial-day intervals?"]
+  },
+  "runCycleProfile": {
+    "domain": "Cycle-Time Analysis",
+    "businessQuestion": "How does cycle time evolve through comparable production runs?",
+    "users": ["Run cycle profile skill", "Planner"],
+    "decision": "Assess ramp-up, slowdown, drift, or steady-state behavior before changing the plan.",
+    "meaning": "Returns raw STANDARD cycle-time sequences for up to 10 recent comparable completed runs.",
+    "limitations": ["Comparability requires exact part number, operation number, and target quantity.", "Rework operations are excluded.", "The tool does not detect patterns itself."],
+    "tuning": ["Should exact target quantity remain mandatory?", "Should comparable machines be grouped or separated?"]
+  },
+  "calculatePartDowntime": {
+    "domain": "Loss Analysis",
+    "businessQuestion": "Where did time accumulate between or during part cycles?",
+    "users": ["Run cycle profile skill", "Supervisor"],
+    "decision": "Separate cycle behavior from inter-cycle, intra-cycle, and rework-related loss.",
+    "meaning": "Decomposes part-event timing into factual downtime and gain/loss totals.",
+    "limitations": ["Classification determines which events count as standard cycles.", "Results depend on telemetry sequence quality."],
+    "tuning": ["How should missing or duplicated part counts be handled?", "Should downtime thresholds vary by operation?"]
+  },
+  "computeOperationRiskFeatures": {
+    "domain": "OTD Risk",
+    "businessQuestion": "Which open operations are likely to miss their planned finish, and why?",
+    "users": ["Management", "Planner", "Supervisor"],
+    "decision": "Prioritize risk, investigate causes, and decide whether recovery action is needed.",
+    "meaning": "Combines open-operation context, current pace, available capacity, upstream blocking, and future unavailability into structured risk features.",
+    "limitations": ["Projected finish is based on current or estimated cycle time.", "It is a recommendation input, not an automatic control decision."],
+    "tuning": ["How should risk thresholds be calibrated?", "Should capacity shortfall and dependency blockage have separate severity weights?"]
+  },
+  "generateOtdRiskHtml": {
+    "domain": "Reporting",
+    "businessQuestion": "Which operations and machines need attention in the current OTD risk report?",
+    "users": ["Management", "Planner", "Supervisor"],
+    "decision": "Review and prioritize flagged operations for recovery action.",
+    "meaning": "Enriches risk assessments and renders a static HTML report grouped by machine.",
+    "limitations": ["The report is a presentation artifact, not the source of risk calculations.", "HTML escaping protects displayed data but does not add new risk logic."],
+    "tuning": ["Should the report show evidence and confidence alongside severity?", "Should reports be generated for a configurable date range?"]
+  },
+  "sayHello": {
+    "domain": "Developer Utilities",
+    "businessQuestion": "Is the tool runtime available and responding?",
+    "users": ["Developer"],
+    "decision": "Verify a minimal tool invocation.",
+    "meaning": "Returns a greeting and current timestamp.",
+    "limitations": ["It has no manufacturing or database meaning."],
+    "tuning": ["Should this remain as a runtime smoke-test tool?"]
+  }
+}
