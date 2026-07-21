@@ -25,12 +25,6 @@ export type SpindleStateSample = {
 	metricValue: number | null;
 };
 
-export type SpindleActiveEpisode = {
-	start: string;
-	end: string;
-	durationSeconds: number;
-};
-
 export type AcceptedStandardCycle = {
 	productionRunId: number;
 	cycleIndex: number;
@@ -39,7 +33,6 @@ export type AcceptedStandardCycle = {
 	paceCycleStart: string;
 	cycleEnd: string;
 	cycleDurationSeconds: number;
-	spindleActiveSeconds: number;
 	inferenceSource: ReconstructedCycleBoundary["inferenceSource"];
 	fallbackSource: ReconstructedCycleBoundary["fallbackSource"];
 	confidenceImpact: ReconstructedCycleBoundary["confidenceImpact"];
@@ -52,7 +45,6 @@ export type InvalidClassifiedCycle = {
 	partCount: number;
 	cycleStart: string | null;
 	cycleEnd: string;
-	spindleActiveSeconds: number;
 	reasonCodes: string[];
 	issues: DataQualityIssue[];
 };
@@ -63,9 +55,9 @@ export type WarmupCandidate = {
 	partCount: number;
 	cycleStart: string;
 	cycleEnd: string;
-	spindleActiveSeconds: number;
+	cycleDurationSeconds: number;
 	plannedCycleDurationSeconds: number;
-	spindleToPlanRatio: number;
+	cycleToPlanRatio: number;
 	contextSignals: WarmupContextSignal[];
 	issue: DataQualityIssue;
 };
@@ -76,7 +68,6 @@ export type ReworkBurdenEvent = {
 	start: string;
 	end: string;
 	elapsedSeconds: number;
-	spindleActiveSeconds: number;
 	machineCycleTimeSeconds: number | null;
 };
 
@@ -87,7 +78,6 @@ export type UnclassifiedShortCycle = {
 	cycleStart: string;
 	cycleEnd: string;
 	cycleDurationSeconds: number;
-	spindleActiveSeconds: number;
 	plannedCycleDurationSeconds: number;
 	ratioToPlan: number;
 	reason: "suspicious_short_cycle" | "warmup_duration_without_context";
@@ -102,13 +92,11 @@ export type CycleBurdenClassification = {
 	reworkBurden: {
 		events: ReworkBurdenEvent[];
 		totalElapsedSeconds: number;
-		totalSpindleActiveSeconds: number;
 		totalMachineCycleTimeSeconds: number;
 	};
 	unclassifiedShortCycleBurden: {
 		events: UnclassifiedShortCycle[];
 		totalElapsedSeconds: number;
-		totalSpindleActiveSeconds: number;
 	};
 	summary: {
 		acceptedStandardCycleCount: number;
@@ -162,8 +150,7 @@ type CycleFeature = {
 	cycle: ReconstructedCycleBoundary;
 	cycleStart: string;
 	cycleDurationSeconds: number;
-	spindleActiveSeconds: number;
-	ratioToPlan: number | null;
+	cycleToPlanRatio: number | null;
 	warmupTimeMatch: boolean;
 	suspiciousShort: boolean;
 	blockingIssues: DataQualityIssue[];
@@ -175,79 +162,6 @@ function timeMs(value: string): number {
 
 function sum(values: number[]): number {
 	return roundToTwoDecimals(values.reduce((total, value) => total + value, 0));
-}
-
-function overlapSeconds(
-	firstStart: string,
-	firstEnd: string,
-	secondStart: string,
-	secondEnd: string,
-): number {
-	const start = Math.max(timeMs(firstStart), timeMs(secondStart));
-	const end = Math.min(timeMs(firstEnd), timeMs(secondEnd));
-	return roundToTwoDecimals(Math.max(0, (end - start) / 1000));
-}
-
-export function buildSpindleActiveEpisodes(
-	samples: SpindleStateSample[],
-	windowStart: string,
-	windowEnd: string,
-): SpindleActiveEpisode[] {
-	const startMs = timeMs(windowStart);
-	const endMs = timeMs(windowEnd);
-	const ordered = [...samples]
-		.filter((sample) => timeMs(sample.sampleTime) <= endMs)
-		.sort((a, b) => timeMs(a.sampleTime) - timeMs(b.sampleTime));
-	let activeStartMs: number | null = null;
-	let state = 0;
-	let lastObservedMs: number | null = null;
-	const episodes: SpindleActiveEpisode[] = [];
-
-	for (const sample of ordered) {
-		const sampleMs = timeMs(sample.sampleTime);
-		const nextState = sample.metricValue === 1 ? 1 : 0;
-		if (sampleMs < startMs) {
-			state = nextState;
-			continue;
-		}
-		lastObservedMs = sampleMs;
-		if (state === 1 && activeStartMs == null) activeStartMs = startMs;
-		if (state !== 1 && nextState === 1) activeStartMs = Math.max(sampleMs, startMs);
-		if (state === 1 && nextState !== 1 && activeStartMs != null) {
-			const episodeEndMs = Math.min(sampleMs, endMs);
-			if (episodeEndMs > activeStartMs) {
-				episodes.push({
-					start: new Date(activeStartMs).toISOString(),
-					end: new Date(episodeEndMs).toISOString(),
-					durationSeconds: roundToTwoDecimals((episodeEndMs - activeStartMs) / 1000),
-				});
-			}
-			activeStartMs = null;
-		}
-		state = nextState;
-	}
-
-	if (state === 1 && lastObservedMs != null) {
-		if (activeStartMs == null) activeStartMs = startMs;
-		const observedEndMs = Math.min(endMs, lastObservedMs);
-		if (observedEndMs > activeStartMs) {
-			episodes.push({
-				start: new Date(activeStartMs).toISOString(),
-				end: new Date(observedEndMs).toISOString(),
-				durationSeconds: roundToTwoDecimals((observedEndMs - activeStartMs) / 1000),
-			});
-		}
-	}
-
-	return episodes;
-}
-
-function spindleActiveSeconds(
-	episodes: SpindleActiveEpisode[],
-	start: string,
-	end: string,
-): number {
-	return sum(episodes.map((episode) => overlapSeconds(episode.start, episode.end, start, end)));
 }
 
 function firstActiveSampleAtOrAfter(
@@ -283,37 +197,28 @@ function matchingPartEvent(
 	);
 }
 
-function createCycleFeatures(
-	input: ClassifyCycleBurdenInput,
-	episodes: SpindleActiveEpisode[],
-): CycleFeature[] {
+function createCycleFeatures(input: ClassifyCycleBurdenInput): CycleFeature[] {
 	return input.reconstructedCycles.map((cycle) => {
 		const cycleStart = cycle.inferredCycleStart ?? cycle.searchBoundary;
 		const cycleDurationSeconds = roundToTwoDecimals(
 			Math.max(0, (timeMs(cycle.cycleEnd) - timeMs(cycleStart)) / 1000),
 		);
-		const activeSeconds = spindleActiveSeconds(episodes, cycleStart, cycle.cycleEnd);
-		const ratioToPlan =
+		const cycleToPlanRatio =
 			input.plannedCycleDurationSeconds != null && input.plannedCycleDurationSeconds > 0
 				? roundToTwoDecimals(cycleDurationSeconds / input.plannedCycleDurationSeconds)
 				: null;
-		const spindleToPlanRatio =
-			input.plannedCycleDurationSeconds != null && input.plannedCycleDurationSeconds > 0
-				? activeSeconds / input.plannedCycleDurationSeconds
-				: null;
 		const warmupTimeMatch =
-			activeSeconds >= 48 &&
-			activeSeconds <= 72 &&
-			spindleToPlanRatio != null &&
-			spindleToPlanRatio < 0.05;
-		const suspiciousShort = ratioToPlan != null && ratioToPlan < 0.25;
+			cycleDurationSeconds >= 48 &&
+			cycleDurationSeconds <= 72 &&
+			cycleToPlanRatio != null &&
+			cycleToPlanRatio < 0.05;
+		const suspiciousShort = cycleToPlanRatio != null && cycleToPlanRatio < 0.25;
 		const blockingIssues = cycle.issues.filter((issue) => issue.confidenceImpact === "blocking");
 		return {
 			cycle,
 			cycleStart,
 			cycleDurationSeconds,
-			spindleActiveSeconds: activeSeconds,
-			ratioToPlan,
+			cycleToPlanRatio,
 			warmupTimeMatch,
 			suspiciousShort,
 			blockingIssues,
@@ -321,10 +226,7 @@ function createCycleFeatures(
 	});
 }
 
-function reworkBurdenEvents(
-	input: ClassifyCycleBurdenInput,
-	episodes: SpindleActiveEpisode[],
-): ReworkBurdenEvent[] {
+function reworkBurdenEvents(input: ClassifyCycleBurdenInput): ReworkBurdenEvent[] {
 	const ordered = [...input.partEvents].sort((a, b) => timeMs(a.sampleTime) - timeMs(b.sampleTime));
 	let previousBoundary = input.runStart;
 	const events: ReworkBurdenEvent[] = [];
@@ -342,7 +244,6 @@ function reworkBurdenEvents(
 				start,
 				end: event.sampleTime,
 				elapsedSeconds,
-				spindleActiveSeconds: spindleActiveSeconds(episodes, start, event.sampleTime),
 				machineCycleTimeSeconds: event.cycleTimeSeconds,
 			});
 		}
@@ -359,16 +260,16 @@ function warmupCandidate(
 	code: "setup_warmup_candidate" | "inter_cycle_warmup_candidate",
 ): WarmupCandidate {
 	const plannedCycleDurationSeconds = input.plannedCycleDurationSeconds ?? 0;
-	const spindleToPlanRatio = roundToTwoDecimals(
-		feature.spindleActiveSeconds / plannedCycleDurationSeconds,
+	const cycleToPlanRatio = roundToTwoDecimals(
+		feature.cycleDurationSeconds / plannedCycleDurationSeconds,
 	);
 	const evidence = {
 		productionRunId: input.productionRunId,
 		cycleStart: feature.cycleStart,
 		cycleEnd: feature.cycle.cycleEnd,
-		spindleActiveSeconds: feature.spindleActiveSeconds,
+		cycleDurationSeconds: feature.cycleDurationSeconds,
 		plannedCycleDurationSeconds,
-		spindleToPlanRatio,
+		cycleToPlanRatio,
 		contextSignals,
 	};
 	const issue =
@@ -381,9 +282,9 @@ function warmupCandidate(
 		partCount: feature.cycle.partCount,
 		cycleStart: feature.cycleStart,
 		cycleEnd: feature.cycle.cycleEnd,
-		spindleActiveSeconds: feature.spindleActiveSeconds,
+		cycleDurationSeconds: feature.cycleDurationSeconds,
 		plannedCycleDurationSeconds,
-		spindleToPlanRatio,
+		cycleToPlanRatio,
 		contextSignals,
 		issue,
 	};
@@ -414,7 +315,6 @@ function unclassifiedShortCycle(
 		cycleStart: feature.cycleStart,
 		cycleEnd: feature.cycle.cycleEnd,
 		cycleDurationSeconds: feature.cycleDurationSeconds,
-		spindleActiveSeconds: feature.spindleActiveSeconds,
 		plannedCycleDurationSeconds,
 		ratioToPlan,
 		reason,
@@ -425,9 +325,8 @@ function unclassifiedShortCycle(
 export function classifyCyclesAndBurdenFromEvidence(
 	input: ClassifyCycleBurdenInput,
 ): CycleBurdenClassification {
-	const episodes = buildSpindleActiveEpisodes(input.spindleSamples, input.runStart, input.runEnd);
-	const features = createCycleFeatures(input, episodes);
-	const reworkEvents = reworkBurdenEvents(input, episodes);
+	const features = createCycleFeatures(input);
+	const reworkEvents = reworkBurdenEvents(input);
 	const normalFeatureIndexes = features
 		.map((feature, index) => ({ feature, index }))
 		.filter(
@@ -494,7 +393,6 @@ export function classifyCyclesAndBurdenFromEvidence(
 				partCount: feature.cycle.partCount,
 				cycleStart: feature.cycle.inferredCycleStart,
 				cycleEnd: feature.cycle.cycleEnd,
-				spindleActiveSeconds: feature.spindleActiveSeconds,
 				reasonCodes: feature.blockingIssues.map((issue) => issue.code),
 				issues: feature.cycle.issues,
 			});
@@ -564,11 +462,6 @@ export function classifyCyclesAndBurdenFromEvidence(
 		const cycleDurationSeconds = roundToTwoDecimals(
 			Math.max(0, (timeMs(feature.cycle.cycleEnd) - timeMs(paceCycleStart)) / 1000),
 		);
-		const adjustedSpindleActiveSeconds = spindleActiveSeconds(
-			episodes,
-			paceCycleStart,
-			feature.cycle.cycleEnd,
-		);
 		if (input.plannedCycleDurationSeconds != null && input.plannedCycleDurationSeconds > 0) {
 			const adjustedRatio = cycleDurationSeconds / input.plannedCycleDurationSeconds;
 			if (adjustedRatio < 0.1) {
@@ -587,7 +480,6 @@ export function classifyCyclesAndBurdenFromEvidence(
 					partCount: feature.cycle.partCount,
 					cycleStart: paceCycleStart,
 					cycleEnd: feature.cycle.cycleEnd,
-					spindleActiveSeconds: adjustedSpindleActiveSeconds,
 					reasonCodes: [invalidIssue.code],
 					issues: [...paceIssues, invalidIssue],
 				});
@@ -602,8 +494,7 @@ export function classifyCyclesAndBurdenFromEvidence(
 							...feature,
 							cycleStart: paceCycleStart,
 							cycleDurationSeconds,
-							spindleActiveSeconds: adjustedSpindleActiveSeconds,
-							ratioToPlan: roundToTwoDecimals(adjustedRatio),
+							cycleToPlanRatio: roundToTwoDecimals(adjustedRatio),
 						},
 						"suspicious_short_cycle",
 					),
@@ -620,7 +511,6 @@ export function classifyCyclesAndBurdenFromEvidence(
 			paceCycleStart,
 			cycleEnd: feature.cycle.cycleEnd,
 			cycleDurationSeconds,
-			spindleActiveSeconds: adjustedSpindleActiveSeconds,
 			inferenceSource: paceInferenceSource,
 			fallbackSource: paceFallbackSource,
 			confidenceImpact: paceConfidenceImpact,
@@ -630,10 +520,8 @@ export function classifyCyclesAndBurdenFromEvidence(
 	}
 
 	const reworkElapsed = sum(reworkEvents.map((event) => event.elapsedSeconds));
-	const reworkSpindle = sum(reworkEvents.map((event) => event.spindleActiveSeconds));
 	const reworkMachine = sum(reworkEvents.map((event) => event.machineCycleTimeSeconds ?? 0));
 	const unclassifiedElapsed = sum(unclassifiedEvents.map((event) => event.cycleDurationSeconds));
-	const unclassifiedSpindle = sum(unclassifiedEvents.map((event) => event.spindleActiveSeconds));
 
 	return {
 		acceptedStandardCycles,
@@ -643,13 +531,11 @@ export function classifyCyclesAndBurdenFromEvidence(
 		reworkBurden: {
 			events: reworkEvents,
 			totalElapsedSeconds: reworkElapsed,
-			totalSpindleActiveSeconds: reworkSpindle,
 			totalMachineCycleTimeSeconds: reworkMachine,
 		},
 		unclassifiedShortCycleBurden: {
 			events: unclassifiedEvents,
 			totalElapsedSeconds: unclassifiedElapsed,
-			totalSpindleActiveSeconds: unclassifiedSpindle,
 		},
 		summary: {
 			acceptedStandardCycleCount: acceptedStandardCycles.length,
@@ -662,10 +548,10 @@ export function classifyCyclesAndBurdenFromEvidence(
 				acceptedStandardCycles.map((cycle) => cycle.cycleDurationSeconds),
 			),
 			setupWarmupSeconds: sum(
-				setupWarmupCandidates.map((candidate) => candidate.spindleActiveSeconds),
+				setupWarmupCandidates.map((candidate) => candidate.cycleDurationSeconds),
 			),
 			interCycleWarmupSeconds: sum(
-				interCycleWarmupCandidates.map((candidate) => candidate.spindleActiveSeconds),
+				interCycleWarmupCandidates.map((candidate) => candidate.cycleDurationSeconds),
 			),
 			reworkSeconds: reworkElapsed,
 			unclassifiedShortCycleSeconds: unclassifiedElapsed,
@@ -718,9 +604,9 @@ const warmupSchema = v.object({
 	partCount: v.number(),
 	cycleStart: v.string(),
 	cycleEnd: v.string(),
-	spindleActiveSeconds: v.number(),
+	cycleDurationSeconds: v.number(),
 	plannedCycleDurationSeconds: v.number(),
-	spindleToPlanRatio: v.number(),
+	cycleToPlanRatio: v.number(),
 	contextSignals: v.array(contextSignalSchema),
 	issue: issueSchema,
 });
@@ -735,7 +621,6 @@ const classificationSchema = v.object({
 			paceCycleStart: v.string(),
 			cycleEnd: v.string(),
 			cycleDurationSeconds: v.number(),
-			spindleActiveSeconds: v.number(),
 			inferenceSource: v.nullable(v.union([v.literal("spindle_state"), v.literal("fallback")])),
 			fallbackSource: v.nullable(
 				v.union([
@@ -758,7 +643,6 @@ const classificationSchema = v.object({
 			partCount: v.number(),
 			cycleStart: v.nullable(v.string()),
 			cycleEnd: v.string(),
-			spindleActiveSeconds: v.number(),
 			reasonCodes: v.array(v.string()),
 			issues: v.array(issueSchema),
 		}),
@@ -773,12 +657,10 @@ const classificationSchema = v.object({
 				start: v.string(),
 				end: v.string(),
 				elapsedSeconds: v.number(),
-				spindleActiveSeconds: v.number(),
 				machineCycleTimeSeconds: v.nullable(v.number()),
 			}),
 		),
 		totalElapsedSeconds: v.number(),
-		totalSpindleActiveSeconds: v.number(),
 		totalMachineCycleTimeSeconds: v.number(),
 	}),
 	unclassifiedShortCycleBurden: v.object({
@@ -790,7 +672,6 @@ const classificationSchema = v.object({
 				cycleStart: v.string(),
 				cycleEnd: v.string(),
 				cycleDurationSeconds: v.number(),
-				spindleActiveSeconds: v.number(),
 				plannedCycleDurationSeconds: v.number(),
 				ratioToPlan: v.number(),
 				reason: v.union([
@@ -801,7 +682,6 @@ const classificationSchema = v.object({
 			}),
 		),
 		totalElapsedSeconds: v.number(),
-		totalSpindleActiveSeconds: v.number(),
 	}),
 	summary: v.object({
 		acceptedStandardCycleCount: v.number(),

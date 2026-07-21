@@ -166,7 +166,7 @@ export const DATA_QUALITY_ISSUE_DEFINITIONS = {
 		confidenceImpact: "moderate",
 		analysisEffect: "use_with_reduced_confidence",
 		businessMeaning:
-			"Short spindle activity near run startup may be setup or warmup rather than STANDARD production.",
+			"Short reconstructed cycle duration near run startup may be setup or warmup rather than STANDARD production.",
 	},
 	inter_cycle_warmup_candidate: {
 		severity: "medium",
@@ -174,7 +174,7 @@ export const DATA_QUALITY_ISSUE_DEFINITIONS = {
 		confidenceImpact: "moderate",
 		analysisEffect: "use_with_reduced_confidence",
 		businessMeaning:
-			"Short spindle activity between accepted cycles may be warmup rather than STANDARD production.",
+			"Short reconstructed cycle duration between accepted cycles may be warmup rather than STANDARD production.",
 	},
 	possible_multi_part_cycle_needs_confirmation: {
 		severity: "medium",
@@ -343,18 +343,18 @@ export type EvidenceByIssueCode = {
 		productionRunId: number;
 		cycleStart: string;
 		cycleEnd: string;
-		spindleActiveSeconds: number;
+		cycleDurationSeconds: number;
 		plannedCycleDurationSeconds: number;
-		spindleToPlanRatio: number;
+		cycleToPlanRatio: number;
 		contextSignals: WarmupContextSignal[];
 	};
 	inter_cycle_warmup_candidate: {
 		productionRunId: number;
 		cycleStart: string;
 		cycleEnd: string;
-		spindleActiveSeconds: number;
+		cycleDurationSeconds: number;
 		plannedCycleDurationSeconds: number;
-		spindleToPlanRatio: number;
+		cycleToPlanRatio: number;
 		contextSignals: WarmupContextSignal[];
 	};
 	possible_multi_part_cycle_needs_confirmation: {

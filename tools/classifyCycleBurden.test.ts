@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createDataQualityIssue } from "./cycleDataQualityIssues.js";
 import {
-	buildSpindleActiveEpisodes,
 	classifyCyclesAndBurdenFromEvidence,
 	type BurdenPartEvent,
 	type SpindleStateSample,
@@ -96,53 +95,6 @@ function classify(
 	});
 }
 
-test("builds spindle-active episodes from state transitions", () => {
-	const episodes = buildSpindleActiveEpisodes(
-		[
-			sample("2026-07-06T07:59:55.000Z", 0),
-			sample("2026-07-06T08:01:00.000Z", 1),
-			sample("2026-07-06T08:02:00.000Z", 0),
-			sample("2026-07-06T08:04:00.000Z", 1),
-			sample("2026-07-06T08:05:30.000Z", -1),
-		],
-		runStart,
-		"2026-07-06T08:10:00.000Z",
-	);
-
-	expect(episodes).toEqual([
-		{
-			start: "2026-07-06T08:01:00.000Z",
-			end: "2026-07-06T08:02:00.000Z",
-			durationSeconds: 60,
-		},
-		{
-			start: "2026-07-06T08:04:00.000Z",
-			end: "2026-07-06T08:05:30.000Z",
-			durationSeconds: 90,
-		},
-	]);
-});
-
-test("does not extend an active episode beyond the last observed sample", () => {
-	const episodes = buildSpindleActiveEpisodes(
-		[
-			sample(runStart, 0),
-			sample("2026-07-06T08:01:00.000Z", 1),
-			sample("2026-07-06T08:02:00.000Z", 1),
-		],
-		runStart,
-		"2026-07-06T09:00:00.000Z",
-	);
-
-	expect(episodes).toEqual([
-		{
-			start: "2026-07-06T08:01:00.000Z",
-			end: "2026-07-06T08:02:00.000Z",
-			durationSeconds: 60,
-		},
-	]);
-});
-
 test("classifies a one-minute episode before normal production as setup warmup", () => {
 	const warmupStart = "2026-07-06T08:01:00.000Z";
 	const warmupEnd = "2026-07-06T08:02:00.000Z";
@@ -166,8 +118,8 @@ test("classifies a one-minute episode before normal production as setup warmup",
 
 	expect(result.setupWarmupCandidates).toHaveLength(1);
 	expect(result.setupWarmupCandidates[0]).toMatchObject({
-		spindleActiveSeconds: 60,
-		spindleToPlanRatio: 0.03,
+		cycleDurationSeconds: 60,
+		cycleToPlanRatio: 0.03,
 		contextSignals: ["before_first_standard_cycle", "no_normal_production_pattern"],
 	});
 	expect(result.setupWarmupCandidates[0]?.issue.code).toBe("setup_warmup_candidate");
@@ -204,7 +156,7 @@ test("classifies a one-minute episode between normal cycles as inter-cycle warmu
 
 	expect(result.interCycleWarmupCandidates).toHaveLength(1);
 	expect(result.interCycleWarmupCandidates[0]).toMatchObject({
-		spindleActiveSeconds: 60,
+		cycleDurationSeconds: 60,
 		contextSignals: ["between_standard_cycles", "no_normal_production_pattern"],
 	});
 	expect(result.acceptedStandardCycles).toHaveLength(2);
@@ -297,14 +249,12 @@ test("separates rework and moves the pace start after the rework boundary", () =
 
 	expect(result.reworkBurden).toMatchObject({
 		totalElapsedSeconds: 300,
-		totalSpindleActiveSeconds: 240,
 		totalMachineCycleTimeSeconds: 240,
 	});
 	expect(result.acceptedStandardCycles[0]).toMatchObject({
 		originalCycleStart: "2026-07-06T08:01:00.000Z",
 		paceCycleStart: "2026-07-06T08:10:00.000Z",
 		cycleDurationSeconds: 1200,
-		spindleActiveSeconds: 1200,
 	});
 });
 
@@ -366,4 +316,79 @@ test("keeps blocking non-warmup cycles invalid", () => {
 	expect(result.invalidCycles).toHaveLength(1);
 	expect(result.invalidCycles[0]?.reasonCodes).toEqual(["cycle_start_after_cycle_end"]);
 	expect(result.acceptedStandardCycles).toHaveLength(0);
+});
+
+test("60s reconstructed cycle on 40min plan is a warmup candidate", () => {
+	const warmupStart = "2026-07-06T08:01:00.000Z";
+	const warmupEnd = "2026-07-06T08:02:00.000Z";
+	const result = classify(
+		[
+			cycle(1, 1, warmupStart, warmupEnd, {
+				accepted: false,
+				issues: [invalidShortIssue(warmupStart, warmupEnd)],
+			}),
+			cycle(2, 2, "2026-07-06T08:10:00.000Z", "2026-07-06T08:40:00.000Z"),
+		],
+		[part(1, warmupEnd), part(2, "2026-07-06T08:40:00.000Z")],
+		[],
+	);
+
+	expect(result.setupWarmupCandidates).toHaveLength(1);
+	expect(result.setupWarmupCandidates[0]).toMatchObject({
+		cycleDurationSeconds: 60,
+		cycleToPlanRatio: 0.03,
+	});
+});
+
+test("60s reconstructed cycle on 2min plan is not a warmup candidate", () => {
+	const shortStart = "2026-07-06T08:01:00.000Z";
+	const shortEnd = "2026-07-06T08:02:00.000Z";
+	const issue = createDataQualityIssue("invalid_short_standard_cycle", {
+		productionRunId: 1,
+		cycleStart: shortStart,
+		cycleEnd: shortEnd,
+		cycleDurationSeconds: 60,
+		baselineDurationSeconds: 120,
+		baselineSource: "estimated_plan",
+		ratioToBaseline: 0.5,
+	});
+	const result = classify(
+		[
+			cycle(1, 1, shortStart, shortEnd, { accepted: false, issues: [issue] }),
+			cycle(2, 2, "2026-07-06T08:10:00.000Z", "2026-07-06T08:12:00.000Z"),
+		],
+		[part(1, shortEnd), part(2, "2026-07-06T08:12:00.000Z")],
+		[],
+		120,
+	);
+
+	expect(result.setupWarmupCandidates).toHaveLength(0);
+	expect(result.interCycleWarmupCandidates).toHaveLength(0);
+	expect(result.invalidCycles).toHaveLength(1);
+});
+
+test("60s spindle-active inside a 30min reconstructed cycle is not warmup", () => {
+	const result = classify(
+		[cycle(1, 1, "2026-07-06T08:01:00.000Z", "2026-07-06T08:31:00.000Z")],
+		[part(1, "2026-07-06T08:31:00.000Z")],
+		[],
+	);
+
+	expect(result.setupWarmupCandidates).toHaveLength(0);
+	expect(result.interCycleWarmupCandidates).toHaveLength(0);
+	expect(result.acceptedStandardCycles).toHaveLength(1);
+});
+
+test("rework burden summary reports elapsed seconds", () => {
+	const result = classify(
+		[cycle(1, 2, "2026-07-06T08:10:00.000Z", "2026-07-06T08:30:00.000Z")],
+		[part(1, "2026-07-06T08:05:00.000Z", "REWORK", 300), part(2, "2026-07-06T08:30:00.000Z")],
+		[],
+	);
+
+	expect(result.reworkBurden).toMatchObject({
+		totalElapsedSeconds: 300,
+		totalMachineCycleTimeSeconds: 300,
+	});
+	expect(result.summary.reworkSeconds).toBe(300);
 });

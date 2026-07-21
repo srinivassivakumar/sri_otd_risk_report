@@ -209,7 +209,7 @@ test("classifies database-backed STANDARD, warmup, and rework evidence", async (
 	expect(result.classification.setupWarmupCandidates).toHaveLength(1);
 	expect(result.classification.setupWarmupCandidates[0]).toMatchObject({
 		cycleIndex: 1,
-		spindleActiveSeconds: 60,
+		cycleDurationSeconds: 60,
 	});
 	expect(result.classification.acceptedStandardCycles).toHaveLength(2);
 	expect(result.classification.acceptedStandardCycles[0]).toMatchObject({
@@ -224,7 +224,6 @@ test("classifies database-backed STANDARD, warmup, and rework evidence", async (
 	});
 	expect(result.classification.reworkBurden).toMatchObject({
 		totalElapsedSeconds: 600,
-		totalSpindleActiveSeconds: 300,
 		totalMachineCycleTimeSeconds: 300,
 	});
 	expect(result.classification.invalidCycles).toEqual([]);
