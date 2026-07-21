@@ -119,14 +119,9 @@ type AvailabilityRow = {
 	availability: string;
 };
 
-const cuttingActiveNames = new Set(["cutting_active", "cutting_state"]);
-const cuttingCounterNames = new Set(["cutting_counter", "cutting_time"]);
-const executionNames = new Set([
-	"execution",
-	"execution_active",
-	"execution_state",
-	"running",
-	"running_state",
+const cuttingCounterNames = new Set([
+	"cutting_time",
+	"spindle_time",
 ]);
 
 function normalizeName(value: string): string {
@@ -204,34 +199,27 @@ function findStartCandidate(
 		};
 	}
 
-	const cuttingActive = firstMetric(
-		metrics,
-		startMs,
-		endMs,
-		(sample) => cuttingActiveNames.has(normalizeName(sample.metricName)) && isActive(sample),
-	);
 	const cuttingMovement = findCuttingMovement(metrics, startMs, endMs);
-	const cuttingCandidates = [cuttingActive, cuttingMovement]
-		.filter((sample): sample is CycleMetricSample => sample != null)
-		.sort((a, b) => new Date(a.sampleTime).getTime() - new Date(b.sampleTime).getTime());
-	const cutting = cuttingCandidates[0];
-	if (cutting) {
+	if (cuttingMovement) {
 		return {
-			startMs: new Date(cutting.sampleTime).getTime(),
+			startMs: new Date(cuttingMovement.sampleTime).getTime(),
 			inferenceSource: "fallback",
 			fallbackSource: "cutting_signal",
 		};
 	}
 
-	const execution = firstMetric(
+	const spindleSpeed = firstMetric(
 		metrics,
 		startMs,
 		endMs,
-		(sample) => executionNames.has(normalizeName(sample.metricName)) && isActive(sample),
+		(sample) =>
+			normalizeName(sample.metricName) === "spindle_speed" &&
+			sample.metricValue != null &&
+			sample.metricValue > 0,
 	);
-	if (execution) {
+	if (spindleSpeed) {
 		return {
-			startMs: new Date(execution.sampleTime).getTime(),
+			startMs: new Date(spindleSpeed.sampleTime).getTime(),
 			inferenceSource: "fallback",
 			fallbackSource: "execution_signal",
 		};
@@ -310,12 +298,12 @@ function spindleAudit(
 function invalidDurationBaseline(
 	cycleTimeSeconds: number | null,
 	plannedCycleDurationSeconds: number | null | undefined,
-): { seconds: number; source: "historical" | "estimated_plan" } | null {
+): { seconds: number; source: "historical" | "estimated_plan" | "machine_cycle_time" } | null {
 	if (plannedCycleDurationSeconds != null && plannedCycleDurationSeconds > 0) {
 		return { seconds: plannedCycleDurationSeconds, source: "estimated_plan" };
 	}
 	if (cycleTimeSeconds != null && cycleTimeSeconds > 0) {
-		return { seconds: cycleTimeSeconds, source: "historical" };
+		return { seconds: cycleTimeSeconds, source: "machine_cycle_time" };
 	}
 	return null;
 }
@@ -648,18 +636,12 @@ export const reconstructCycleBoundaries = defineTool({
 							AND machine_id = ${machineKey}
 							AND sample_time >= ${searchBoundary}
 							AND sample_time <= ${partEvent.sampleTime}
-							AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) IN (
-								'spindle_state',
-								'cutting_active',
-								'cutting_state',
-								'cutting_counter',
-								'cutting_time',
-								'execution',
-								'execution_active',
-								'execution_state',
-								'running',
-								'running_state'
-							)
+						AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) IN (
+							'spindle_state',
+							'cutting_time',
+							'spindle_time',
+							'spindle_speed'
+						)
 						ORDER BY sample_time, metric_name
 					`,
 					db`
@@ -676,6 +658,7 @@ export const reconstructCycleBoundaries = defineTool({
 						FROM metrics
 						WHERE organization_id = ${run.organization_slug}
 							AND machine_id = ${machineKey}
+							AND sample_time >= ${searchBoundary}::timestamptz - interval '2 minutes'
 							AND sample_time < ${searchBoundary}
 							AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) = 'spindle_state'
 						ORDER BY sample_time DESC

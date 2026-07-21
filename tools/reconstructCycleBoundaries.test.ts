@@ -83,8 +83,9 @@ test("prefers cutting activity over earlier lower-priority signals", () => {
 		runStart,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z", 900)],
 		metrics: [
-			metric("execution_state", "2026-07-06T08:02:00.000Z", 1),
-			metric("cutting_active", "2026-07-06T08:05:00.000Z", 1),
+			metric("spindle_speed", "2026-07-06T08:02:00.000Z", 1),
+			metric("cutting_time", "2026-07-06T08:04:00.000Z", 0),
+			metric("cutting_time", "2026-07-06T08:05:00.000Z", 1),
 		],
 		availability: [availability("2026-07-06T08:01:00.000Z", "ACTIVE")],
 	});
@@ -118,12 +119,12 @@ test("uses cutting counter movement", () => {
 	});
 });
 
-test("uses execution signal when spindle and cutting evidence are unavailable", () => {
+test("uses spindle speed signal when spindle and cutting evidence are unavailable", () => {
 	const cycles = reconstructCycleBoundariesFromEvidence({
 		productionRunId: 2407,
 		runStart,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z")],
-		metrics: [metric("running_state", "2026-07-06T08:06:00.000Z", 1)],
+		metrics: [metric("spindle_speed", "2026-07-06T08:06:00.000Z", 1)],
 		availability: [],
 	});
 

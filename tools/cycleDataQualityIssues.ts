@@ -16,7 +16,7 @@ export type CycleStartFallbackSource =
 	| "sample_time_minus_cycle_time"
 	| "search_boundary";
 
-export type BaselineSource = "historical" | "estimated_plan";
+export type BaselineSource = "historical" | "estimated_plan" | "machine_cycle_time";
 
 type IssueDefinition = {
 	severity: DataQualityIssueSeverity;
