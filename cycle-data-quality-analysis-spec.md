@@ -103,7 +103,14 @@ Initial thresholds:
 - hard invalid: `cycle_duration <= 0`
 - suspicious short: `cycle_duration < 25%` of baseline
 - very suspicious: `cycle_duration < 10%` of baseline
-- short setup/warmup candidate: very short spindle activity, commonly `< 2 minutes`, only when supported by context
+- short setup/warmup candidate: spindle-active time around 1 minute with tolerance, and materially tiny relative to the planned cycle duration, only when supported by context
+
+For spindle warmup rejection, use both checks together:
+
+- spindle-active time is approximately 1 minute, using `1 minute ± 20%` as the initial band, meaning roughly `48–72 seconds`
+- the same spindle-active time is also `< 5%` of the planned cycle duration
+
+This prevents short planned operations from being misclassified. For example, if the planned cycle duration is 2 minutes, a 1-minute spindle event is 50% of planned time, so it should not be rejected as spindle warmup on duration alone.
 
 Duration alone is not enough to classify a cycle as warmup/setup. The agent must use context.
 
