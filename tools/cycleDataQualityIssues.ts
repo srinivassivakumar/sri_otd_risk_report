@@ -25,13 +25,6 @@ type IssueDefinition = {
 	businessMeaning: string;
 };
 
-/**
- * The canonical registry for cycle data-quality issues.
- *
- * Severity describes the issue's impact on analysis, not blame or operational
- * seriousness. Producers supply only a code and evidence; the registry owns all
- * other metadata so separate tools cannot assign conflicting meanings.
- */
 export const DATA_QUALITY_ISSUE_DEFINITIONS = {
 	cycle_duration_nonpositive: {
 		severity: "critical",
@@ -237,7 +230,6 @@ export type WarmupContextSignal =
 	| "repeated_short_cluster"
 	| "no_normal_production_pattern";
 
-/** Facts required to audit each issue. */
 export type EvidenceByIssueCode = {
 	cycle_duration_nonpositive: {
 		productionRunId: number;
@@ -408,7 +400,6 @@ export type DataQualityIssueFor<C extends DataQualityIssueCode> = {
 	evidence: EvidenceByIssueCode[C];
 };
 
-/** A discriminated union that preserves the evidence shape associated with each code. */
 export type DataQualityIssue = {
 	[C in DataQualityIssueCode]: DataQualityIssueFor<C>;
 }[DataQualityIssueCode];
@@ -417,10 +408,6 @@ export const DATA_QUALITY_ISSUE_CODES = Object.keys(
 	DATA_QUALITY_ISSUE_DEFINITIONS,
 ) as DataQualityIssueCode[];
 
-/**
- * Creates an issue with canonical metadata. Callers cannot override severity,
- * scope, confidence impact, analysis effect, or business meaning.
- */
 export function createDataQualityIssue<C extends DataQualityIssueCode>(
 	code: C,
 	evidence: EvidenceByIssueCode[C],
