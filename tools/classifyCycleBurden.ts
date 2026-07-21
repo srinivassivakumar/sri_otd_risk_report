@@ -6,7 +6,7 @@ import {
 	type DataQualityIssue,
 	type WarmupContextSignal,
 } from "./cycleDataQualityIssues.js";
-import { roundToFourDecimals, roundToTwoDecimals, toIso } from "./evidenceUtils.js";
+import { overlapMinutes, roundToFourDecimals, roundToTwoDecimals, toIso } from "./evidenceUtils.js";
 import {
 	createQuantityMismatchIssues,
 	reconstructCycleBoundaries,
@@ -523,6 +523,87 @@ export function classifyCyclesAndBurdenFromEvidence(
 	};
 }
 
+type DowntimeEventRow = {
+	id: number | string;
+	start_time: Date | string;
+	end_time: Date | string | null;
+};
+
+type OverlappingRunRow = {
+	id: number | string;
+	actual_start_time: Date | string;
+	actual_end_time: Date | string | null;
+};
+
+async function detectDowntimeLinkageIssues(
+	db: ReturnType<typeof getDb>,
+	organizationId: number,
+	machineId: number,
+	productionRunId: number,
+	runStart: string,
+	runEnd: string,
+): Promise<DataQualityIssue[]> {
+	const nullRunEvents = (await db`
+		SELECT de.id, de.start_time, de.end_time
+		FROM downtime_events de
+		WHERE de.organization_id = ${organizationId}
+			AND de.machine_id = ${machineId}
+			AND de.production_run_id IS NULL
+			AND de.start_time < ${runEnd}
+			AND COALESCE(de.end_time, NOW()) > ${runStart}
+	`) as unknown as DowntimeEventRow[];
+
+	if (nullRunEvents.length === 0) return [];
+
+	const issues: DataQualityIssue[] = [];
+	for (const de of nullRunEvents) {
+		const deEnd = de.end_time ? toIso(de.end_time) : new Date().toISOString();
+		if (!deEnd) continue;
+
+		const overlappingRuns = (await db`
+			SELECT pr.id, pr.actual_start_time, pr.actual_end_time
+			FROM production_runs pr
+			JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id
+			WHERE pr.organization_id = ${organizationId}
+				AND so.assigned_machine_id = ${machineId}
+				AND pr.actual_start_time < ${deEnd}
+				AND COALESCE(pr.actual_end_time, NOW()) > ${de.start_time}
+		`) as unknown as OverlappingRunRow[];
+
+		if (overlappingRuns.length === 1) {
+			issues.push(
+				createDataQualityIssue("downtime_missing_run_link", {
+					downtimeEventId: Number(de.id),
+					machineId,
+					inferredProductionRunId: productionRunId,
+					overlapMinutes: overlapMinutes(de.start_time, deEnd, runStart, runEnd),
+				}),
+			);
+		} else if (overlappingRuns.length > 1) {
+			issues.push(
+				createDataQualityIssue("downtime_ambiguous_run_link", {
+					downtimeEventId: Number(de.id),
+					machineId,
+					candidates: overlappingRuns.map((run) => {
+						const runEndStr = run.actual_end_time ? toIso(run.actual_end_time) : new Date().toISOString();
+						return {
+							productionRunId: Number(run.id),
+							overlapMinutes: overlapMinutes(
+								de.start_time,
+								deEnd,
+								run.actual_start_time,
+								runEndStr ?? new Date().toISOString(),
+							),
+						};
+					}),
+				}),
+			);
+		}
+	}
+
+	return issues;
+}
+
 const issueSchema = v.object({
 	code: v.string(),
 	severity: v.union([
@@ -765,6 +846,18 @@ export const classifyCycleBurden = defineTool({
 				classification.acceptedStandardCycles.length,
 			),
 		];
+
+		if (run.assigned_machine_id != null) {
+			const downtimeLinkageIssues = await detectDowntimeLinkageIssues(
+				db,
+				input.organizationId,
+				Number(run.assigned_machine_id),
+				input.productionRunId,
+				runStart,
+				runEnd,
+			);
+			runIssues.push(...downtimeLinkageIssues);
+		}
 
 		return {
 			run: {

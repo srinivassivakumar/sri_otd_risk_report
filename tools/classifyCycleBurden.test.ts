@@ -52,11 +52,6 @@ function cycle(
 		acceptedCycleEnd: accepted ? cycleEnd : null,
 		inferenceSource: "spindle_state",
 		fallbackSource: null,
-		firstActiveSpindleValue: 1,
-		nearestPriorSpindleSample: null,
-		nearestFollowingSpindleSample: null,
-		totalSpindleSamplesInWindow: 0,
-		activeSpindleSamplesInWindow: 0,
 		inferredCycleDurationSeconds:
 			(new Date(cycleEnd).getTime() - new Date(cycleStart).getTime()) / 1000,
 		confidenceImpact: accepted ? null : "blocking",

@@ -192,17 +192,6 @@ test("ignores REWORK events when reconstructing and advancing STANDARD boundarie
 		searchBoundary: "2026-07-20T01:40:24.436Z",
 		cycleStart: "2026-07-20T01:45:58.670Z",
 		cycleEnd: "2026-07-20T02:13:33.655Z",
-		firstActiveSpindleValue: 1,
-		nearestPriorSpindleSample: {
-			sampleTime: "2026-07-20T01:45:53.671Z",
-			metricValue: 0,
-		},
-		nearestFollowingSpindleSample: {
-			sampleTime: "2026-07-20T01:46:03.666Z",
-			metricValue: 1,
-		},
-		totalSpindleSamplesInWindow: 3,
-		activeSpindleSamplesInWindow: 2,
 	});
 });
 

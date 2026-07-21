@@ -22,13 +22,6 @@ export type CycleMetricSample = {
 	status: string | null;
 };
 
-export type SpindleSampleEvidence = {
-	sampleTime: string;
-	metricValue: number | null;
-};
-
-export type CycleStartInferenceSource = "spindle_state" | "fallback";
-
 export type CycleSearchBoundarySource =
 	| "production_runs.actual_start_time"
 	| "previous_accepted_standard_cycle_end";
@@ -41,6 +34,8 @@ export type CycleBoundaryIssueCode =
 	| "spindle_start_inferred_from_fallback";
 
 export type CycleBoundaryIssue = Extract<DataQualityIssue, { code: CycleBoundaryIssueCode }>;
+
+export type CycleStartInferenceSource = "spindle_state" | "fallback";
 
 export type QuantityMismatchIssue = Extract<DataQualityIssue, { code: "quantity_cycle_mismatch" }>;
 
@@ -58,11 +53,6 @@ export type ReconstructedCycleBoundary = {
 	acceptedCycleEnd: string | null;
 	inferenceSource: CycleStartInferenceSource | null;
 	fallbackSource: CycleStartFallbackSource | null;
-	firstActiveSpindleValue: number | null;
-	nearestPriorSpindleSample: SpindleSampleEvidence | null;
-	nearestFollowingSpindleSample: SpindleSampleEvidence | null;
-	totalSpindleSamplesInWindow: number;
-	activeSpindleSamplesInWindow: number;
 	inferredCycleDurationSeconds: number | null;
 	confidenceImpact: "moderate" | "blocking" | null;
 	accepted: boolean;
@@ -200,45 +190,6 @@ function findStartCandidate(
 	};
 }
 
-function spindleAudit(
-	metrics: CycleMetricSample[],
-	startMs: number,
-	endMs: number,
-	inferredStartMs: number,
-) {
-	const spindleSamples = metrics.filter(
-		(sample) =>
-			normalizeName(sample.metricName) === "spindle_state" &&
-			inWindow(sample.sampleTime, startMs, endMs),
-	);
-	const allSpindleSamples = metrics.filter(
-		(sample) => normalizeName(sample.metricName) === "spindle_state",
-	);
-	const prior = [...allSpindleSamples]
-		.reverse()
-		.find((sample) => new Date(sample.sampleTime).getTime() < inferredStartMs);
-	const following = allSpindleSamples.find((sample) => {
-		const sampleMs = new Date(sample.sampleTime).getTime();
-		return sampleMs > inferredStartMs && sampleMs <= endMs;
-	});
-	const toEvidence = (sample: CycleMetricSample | undefined): SpindleSampleEvidence | null =>
-		sample
-			? {
-					sampleTime: sample.sampleTime,
-					metricValue: sample.metricValue,
-				}
-			: null;
-	return {
-		firstActiveSpindleValue:
-			spindleSamples.find((sample) => sample.metricValue === 1)?.metricValue ?? null,
-		nearestPriorSpindleSample: toEvidence(prior),
-		nearestFollowingSpindleSample: toEvidence(following),
-		totalSpindleSamplesInWindow: spindleSamples.length,
-		activeSpindleSamplesInWindow: spindleSamples.filter((sample) => sample.metricValue === 1)
-			.length,
-	};
-}
-
 function invalidDurationBaseline(
 	cycleTimeSeconds: number | null,
 	plannedCycleDurationSeconds: number | null | undefined,
@@ -318,11 +269,6 @@ export function reconstructCycleBoundariesFromEvidence(
 				acceptedCycleEnd: null,
 				inferenceSource: null,
 				fallbackSource: null,
-				firstActiveSpindleValue: null,
-				nearestPriorSpindleSample: null,
-				nearestFollowingSpindleSample: null,
-				totalSpindleSamplesInWindow: 0,
-				activeSpindleSamplesInWindow: 0,
 				inferredCycleDurationSeconds: null,
 				confidenceImpact: "blocking",
 				accepted: false,
@@ -338,7 +284,6 @@ export function reconstructCycleBoundariesFromEvidence(
 			partEvent.cycleTimeSeconds,
 		);
 		const cycleStart = new Date(candidate.startMs).toISOString();
-		const audit = spindleAudit(metrics, previousAcceptedBoundaryMs, cycleEndMs, candidate.startMs);
 
 		if (candidate.startMs > cycleEndMs) {
 			issues.push(
@@ -355,7 +300,6 @@ export function reconstructCycleBoundariesFromEvidence(
 				acceptedCycleEnd: null,
 				inferenceSource: candidate.inferenceSource,
 				fallbackSource: candidate.fallbackSource,
-				...audit,
 				inferredCycleDurationSeconds: null,
 				confidenceImpact: "blocking",
 				accepted: false,
@@ -408,7 +352,6 @@ export function reconstructCycleBoundariesFromEvidence(
 			acceptedCycleEnd: accepted ? cycleEnd : null,
 			inferenceSource: candidate.inferenceSource,
 			fallbackSource: candidate.fallbackSource,
-			...audit,
 			inferredCycleDurationSeconds,
 			confidenceImpact: invalidDuration ? "blocking" : candidate.fallbackSource ? "moderate" : null,
 			accepted,
@@ -428,11 +371,6 @@ const fallbackSourceSchema = v.union([
 	v.literal("sample_time_minus_cycle_time"),
 	v.literal("search_boundary"),
 ]);
-
-const spindleSampleSchema = v.object({
-	sampleTime: v.string(),
-	metricValue: v.nullable(v.number()),
-});
 
 const issueSchema = v.object({
 	code: v.string(),
@@ -481,11 +419,6 @@ const cycleSchema = v.object({
 	acceptedCycleEnd: v.nullable(v.string()),
 	inferenceSource: v.nullable(v.union([v.literal("spindle_state"), v.literal("fallback")])),
 	fallbackSource: v.nullable(fallbackSourceSchema),
-	firstActiveSpindleValue: v.nullable(v.number()),
-	nearestPriorSpindleSample: v.nullable(spindleSampleSchema),
-	nearestFollowingSpindleSample: v.nullable(spindleSampleSchema),
-	totalSpindleSamplesInWindow: v.number(),
-	activeSpindleSamplesInWindow: v.number(),
 	inferredCycleDurationSeconds: v.nullable(v.number()),
 	confidenceImpact: v.nullable(v.union([v.literal("moderate"), v.literal("blocking")])),
 	accepted: v.boolean(),
@@ -495,7 +428,7 @@ const cycleSchema = v.object({
 export const reconstructCycleBoundaries = defineTool({
 	name: "reconstructCycleBoundaries",
 	description:
-		"Reconstructs STANDARD cycle boundaries for one production run from narrow telemetry windows and returns audit evidence plus cycle and run quality issues.",
+		"Reconstructs STANDARD cycle boundaries for one production run from narrow telemetry windows and returns cycle and run quality issues.",
 	input: v.object({
 		organizationId: v.number(),
 		productionRunId: v.number(),
@@ -565,45 +498,49 @@ export const reconstructCycleBoundaries = defineTool({
 
 		if (machineKey) {
 			for (const partEvent of partEvents) {
-				const [queriedMetricRows, priorSpindleRows] = await Promise.all([
-					db`
+				const activeSpindleRow = (await db`
+					SELECT sample_time, metric_name, metric_value, status
+					FROM metrics
+					WHERE organization_id = ${run.organization_slug}
+						AND machine_id = ${machineKey}
+						AND sample_time >= ${searchBoundary}
+						AND sample_time <= ${partEvent.sampleTime}
+						AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) = 'spindle_state'
+						AND metric_value = 1
+					ORDER BY sample_time ASC
+					LIMIT 1
+				`) as unknown as MetricRow[];
+
+				let cuttingTimeRows: MetricRow[] = [];
+				if (activeSpindleRow.length === 0) {
+					cuttingTimeRows = (await db`
 						SELECT sample_time, metric_name, metric_value, status
 						FROM metrics
 						WHERE organization_id = ${run.organization_slug}
 							AND machine_id = ${machineKey}
 							AND sample_time >= ${searchBoundary}
 							AND sample_time <= ${partEvent.sampleTime}
-						AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) IN (
-							'spindle_state',
-							'cutting_time'
-						)
-						ORDER BY sample_time, metric_name
-					`,
-					db`
-						SELECT sample_time, metric_name, metric_value, status
-						FROM metrics
-						WHERE organization_id = ${run.organization_slug}
-							AND machine_id = ${machineKey}
-							AND sample_time >= ${searchBoundary}::timestamptz - interval '2 minutes'
-							AND sample_time < ${searchBoundary}
-							AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) = 'spindle_state'
-						ORDER BY sample_time DESC
-						LIMIT 1
-					`,
-				]);
-				metrics.push(
-					...(
-						[
-							...(queriedMetricRows as unknown as MetricRow[]),
-							...(priorSpindleRows as unknown as MetricRow[]),
-						] as MetricRow[]
-					).map((row) => ({
+							AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) = 'cutting_time'
+						ORDER BY sample_time ASC
+					`) as unknown as MetricRow[];
+				}
+
+				const cycleMetrics: CycleMetricSample[] = [
+					...activeSpindleRow.map((row) => ({
+						sampleTime: toIso(row.sample_time) ?? "",
+						metricName: "spindle_state",
+						metricValue: Number(row.metric_value),
+						status: row.status,
+					})),
+					...cuttingTimeRows.map((row) => ({
 						sampleTime: toIso(row.sample_time) ?? "",
 						metricName: row.metric_name,
 						metricValue: row.metric_value == null ? null : Number(row.metric_value),
 						status: row.status,
 					})),
-				);
+				];
+
+				metrics.push(...cycleMetrics);
 				searchBoundary = partEvent.sampleTime;
 			}
 		}

@@ -226,17 +226,6 @@ test("reconstructs database-backed cycles from raw spindle-state telemetry", asy
 		inferredCycleStart: "2026-07-06T08:05:00.000Z",
 		cycleEnd: "2026-07-06T08:20:00.000Z",
 		inferenceSource: "spindle_state",
-		firstActiveSpindleValue: 1,
-		nearestPriorSpindleSample: {
-			sampleTime: "2026-07-06T08:04:00.000Z",
-			metricValue: 0,
-		},
-		nearestFollowingSpindleSample: {
-			sampleTime: "2026-07-06T08:06:00.000Z",
-			metricValue: 1,
-		},
-		totalSpindleSamplesInWindow: 3,
-		activeSpindleSamplesInWindow: 2,
 		accepted: true,
 	});
 	expect(result.cycles[1]).toMatchObject({
