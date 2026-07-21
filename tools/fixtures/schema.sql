@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS public.machine_events;
 DROP TABLE IF EXISTS public.downtime_events;
 DROP TABLE IF EXISTS public.downtime_reasons;
 DROP TABLE IF EXISTS public.metrics_availability_15s;
+DROP TABLE IF EXISTS public.metrics;
 DROP TABLE IF EXISTS public.part_events;
 DROP TABLE IF EXISTS public.production_time_logs;
 DROP TABLE IF EXISTS public.production_runs;
@@ -318,6 +319,28 @@ CREATE INDEX IF NOT EXISTS idx_part_events_production_run
 
 CREATE INDEX IF NOT EXISTS part_events_sample_time_idx
 	ON public.part_events (sample_time DESC);
+
+CREATE TABLE IF NOT EXISTS public.metrics (
+	batch_id TEXT NOT NULL,
+	organization_id TEXT NOT NULL,
+	machine_id TEXT NOT NULL,
+	controller_type TEXT,
+	metric_name TEXT NOT NULL,
+	metric_value DOUBLE PRECISION,
+	unit TEXT,
+	status TEXT,
+	labels JSONB,
+	collected_at TIMESTAMPTZ NOT NULL,
+	sample_time TIMESTAMPTZ NOT NULL,
+	schema_version TEXT NOT NULL,
+	received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS metrics_unique_idx
+	ON public.metrics (batch_id, machine_id, metric_name, sample_time);
+
+CREATE INDEX IF NOT EXISTS metrics_organization_time_idx
+	ON public.metrics (organization_id, sample_time DESC);
 
 CREATE TABLE IF NOT EXISTS public.metrics_availability_15s (
 	machine_id TEXT NOT NULL,
