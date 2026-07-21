@@ -130,7 +130,7 @@ test("uses spindle speed signal when spindle and cutting evidence are unavailabl
 
 	expect(cycles[0]).toMatchObject({
 		cycleStart: "2026-07-06T08:06:00.000Z",
-		fallbackSource: "execution_signal",
+		fallbackSource: "spindle_speed_signal",
 		accepted: true,
 	});
 });

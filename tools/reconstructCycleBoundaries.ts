@@ -207,7 +207,7 @@ function findStartCandidate(
 		return {
 			startMs: new Date(spindleSpeed.sampleTime).getTime(),
 			inferenceSource: "fallback",
-			fallbackSource: "execution_signal",
+			fallbackSource: "spindle_speed_signal",
 		};
 	}
 
@@ -472,6 +472,7 @@ export function reconstructCycleBoundariesFromEvidence(
 const fallbackSourceSchema = v.union([
 	v.literal("cutting_signal"),
 	v.literal("execution_signal"),
+	v.literal("spindle_speed_signal"),
 	v.literal("availability_active"),
 	v.literal("sample_time_minus_cycle_time"),
 	v.literal("search_boundary"),
