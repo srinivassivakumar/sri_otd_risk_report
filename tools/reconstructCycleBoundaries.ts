@@ -119,24 +119,10 @@ type AvailabilityRow = {
 	availability: string;
 };
 
-const cuttingCounterNames = new Set([
-	"cutting_time",
-	"spindle_time",
-]);
+const cuttingCounterNames = new Set(["cutting_time", "spindle_time"]);
 
 function normalizeName(value: string): string {
 	return value.trim().toLowerCase().replace(/[ -]+/g, "_");
-}
-
-function isActive(sample: CycleMetricSample): boolean {
-	const status = sample.status?.trim().toUpperCase();
-	return (
-		sample.metricValue === 1 ||
-		status === "ACTIVE" ||
-		status === "RUNNING" ||
-		status === "EXECUTING" ||
-		status === "ON"
-	);
 }
 
 function inWindow(sampleTime: string, startMs: number, endMs: number): boolean {
