@@ -268,3 +268,67 @@ LIMIT 1;
 ```
 
 Do not query `metrics` by numeric `organization_id` or numeric `machine_id`.
+
+## Fallback Evidence Check: July 21, 2026
+
+Purpose:
+
+- Verify whether non-spindle fallback paths are needed in real data before keeping them in the boundary tool.
+- Avoid keeping weak fallback baggage if it does not materially improve coverage.
+
+Scope:
+
+- organization: `cyient`
+- `organization_id`: `3`
+- sampled windows: latest `3000` linked STANDARD cycle windows over roughly the last `180 days`
+- window definition:
+  - first STANDARD cycle: `production_runs.actual_start_time` to current `part_events.sample_time`
+  - later STANDARD cycles: previous STANDARD `part_events.sample_time` to current `part_events.sample_time`
+- metric IDs:
+  - `metrics.organization_id = organizations.slug`
+  - `metrics.machine_id = machines.name`
+
+Aggregate result:
+
+| evidence path | count |
+|---|---:|
+| total STANDARD cycle windows checked | 3000 |
+| had active `metrics.spindle_state = 1` | 2912 |
+| missing active spindle-state evidence | 88 |
+| missing spindle-state but `cutting_time` fallback possible | 25 |
+| missing spindle-state and `cutting_time`, but `spindle_time` uniquely useful | 0 |
+| missing spindle-state, `cutting_time`, and `spindle_time`, but `spindle_speed` uniquely useful | 0 |
+
+Machine-level result:
+
+| machine | windows | had active spindle-state | missing active spindle-state | `cutting_time` fallback possible | `spindle_time` uniquely useful | `spindle_speed` uniquely useful |
+|---|---:|---:|---:|---:|---:|---:|
+| `VMC-23` | 447 | 425 | 22 | 22 | 0 | 0 |
+| `VMC-19` | 21 | 0 | 21 | 0 | 0 | 0 |
+| `VMC-24` | 309 | 306 | 3 | 3 | 0 | 0 |
+| all other sampled machines | 2223 | 2223 | 0 | 0 | 0 | 0 |
+
+VMC-19 note:
+
+- The sampled `VMC-19` windows had no active spindle-state evidence, no `cutting_time`, no uniquely useful `spindle_time`, no uniquely useful `spindle_speed`, and no active availability evidence.
+- Most of those windows could only fall back to `sample_time - cycle_time`.
+
+Decision:
+
+- Keep the fallback chain narrow:
+  1. `metrics.spindle_state = 1`
+  2. `cutting_time` counter movement
+  3. `sample_time - cycle_time`
+  4. search boundary
+- Remove fallback usage of:
+  - `spindle_time`
+  - `spindle_speed`
+  - `availability = ACTIVE`
+- Keep spindle telemetry scoped to boundary reconstruction. The burden classifier should not query the full run window for spindle samples; if burden separation forces a later pace start, it should use the burden boundary as `search_boundary` fallback and emit reduced-confidence metadata.
+
+Reason:
+
+- Recent real data already has active spindle-state coverage for about `97%` of sampled cycle windows.
+- `cutting_time` covers the observed missing-spindle cases where another telemetry fallback helps.
+- `spindle_time` and `spindle_speed` added no unique fallback coverage in the sampled real data.
+- Removing them reduces conceptual confusion and avoids weak starts from signals that are not needed for current evidence coverage.

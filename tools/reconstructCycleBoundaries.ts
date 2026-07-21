@@ -6,7 +6,7 @@ import {
 	type CycleStartFallbackSource,
 	type DataQualityIssue,
 } from "./cycleDataQualityIssues.js";
-import { roundToTwoDecimals, toIso } from "./evidenceUtils.js";
+import { roundToFourDecimals, roundToTwoDecimals, toIso } from "./evidenceUtils.js";
 
 export type CyclePartEvent = {
 	sampleTime: string;
@@ -20,11 +20,6 @@ export type CycleMetricSample = {
 	metricName: string;
 	metricValue: number | null;
 	status: string | null;
-};
-
-export type CycleAvailabilitySample = {
-	sampleTime: string;
-	availability: string;
 };
 
 export type SpindleSampleEvidence = {
@@ -80,7 +75,6 @@ type ReconstructCycleBoundariesInput = {
 	plannedCycleDurationSeconds?: number | null;
 	partEvents: CyclePartEvent[];
 	metrics: CycleMetricSample[];
-	availability: CycleAvailabilitySample[];
 };
 
 type StartCandidate = {
@@ -114,12 +108,7 @@ type MetricRow = {
 	status: string | null;
 };
 
-type AvailabilityRow = {
-	op_date: Date | string;
-	availability: string;
-};
-
-const cuttingCounterNames = new Set(["cutting_time", "spindle_time"]);
+const cuttingCounterNames = new Set(["cutting_time"]);
 
 function normalizeName(value: string): string {
 	return value.trim().toLowerCase().replace(/[ -]+/g, "_");
@@ -166,7 +155,6 @@ function findCuttingMovement(
 
 function findStartCandidate(
 	metrics: CycleMetricSample[],
-	availability: CycleAvailabilitySample[],
 	startMs: number,
 	endMs: number,
 	cycleTimeSeconds: number | null,
@@ -191,36 +179,6 @@ function findStartCandidate(
 			startMs: new Date(cuttingMovement.sampleTime).getTime(),
 			inferenceSource: "fallback",
 			fallbackSource: "cutting_signal",
-		};
-	}
-
-	const spindleSpeed = firstMetric(
-		metrics,
-		startMs,
-		endMs,
-		(sample) =>
-			normalizeName(sample.metricName) === "spindle_speed" &&
-			sample.metricValue != null &&
-			sample.metricValue > 0,
-	);
-	if (spindleSpeed) {
-		return {
-			startMs: new Date(spindleSpeed.sampleTime).getTime(),
-			inferenceSource: "fallback",
-			fallbackSource: "spindle_speed_signal",
-		};
-	}
-
-	const activeAvailability = availability.find(
-		(sample) =>
-			inWindow(sample.sampleTime, startMs, endMs) &&
-			normalizeName(sample.availability) === "active",
-	);
-	if (activeAvailability) {
-		return {
-			startMs: new Date(activeAvailability.sampleTime).getTime(),
-			inferenceSource: "fallback",
-			fallbackSource: "availability_active",
 		};
 	}
 
@@ -316,9 +274,6 @@ export function reconstructCycleBoundariesFromEvidence(
 	const metrics = [...input.metrics].sort(
 		(a, b) => new Date(a.sampleTime).getTime() - new Date(b.sampleTime).getTime(),
 	);
-	const availability = [...input.availability].sort(
-		(a, b) => new Date(a.sampleTime).getTime() - new Date(b.sampleTime).getTime(),
-	);
 	const partEvents = input.partEvents
 		.filter((partEvent) => partEvent.classification.trim().toUpperCase() === "STANDARD")
 		.sort((a, b) => new Date(a.sampleTime).getTime() - new Date(b.sampleTime).getTime());
@@ -378,7 +333,6 @@ export function reconstructCycleBoundariesFromEvidence(
 
 		const candidate = findStartCandidate(
 			metrics,
-			availability,
 			previousAcceptedBoundaryMs,
 			cycleEndMs,
 			partEvent.cycleTimeSeconds,
@@ -441,7 +395,7 @@ export function reconstructCycleBoundariesFromEvidence(
 					cycleDurationSeconds: inferredCycleDurationSeconds,
 					baselineDurationSeconds: baseline.seconds,
 					baselineSource: baseline.source,
-					ratioToBaseline: roundToTwoDecimals(inferredCycleDurationSeconds / baseline.seconds),
+					ratioToBaseline: roundToFourDecimals(inferredCycleDurationSeconds / baseline.seconds),
 				}),
 			);
 		}
@@ -471,9 +425,6 @@ export function reconstructCycleBoundariesFromEvidence(
 
 const fallbackSourceSchema = v.union([
 	v.literal("cutting_signal"),
-	v.literal("execution_signal"),
-	v.literal("spindle_speed_signal"),
-	v.literal("availability_active"),
 	v.literal("sample_time_minus_cycle_time"),
 	v.literal("search_boundary"),
 ]);
@@ -610,12 +561,11 @@ export const reconstructCycleBoundaries = defineTool({
 		}));
 		const machineKey = run.machine_name;
 		const metrics: CycleMetricSample[] = [];
-		const availability: CycleAvailabilitySample[] = [];
 		let searchBoundary = toIso(run.actual_start_time) ?? "";
 
 		if (machineKey) {
 			for (const partEvent of partEvents) {
-				const [queriedMetricRows, queriedAvailabilityRows, priorSpindleRows] = await Promise.all([
+				const [queriedMetricRows, priorSpindleRows] = await Promise.all([
 					db`
 						SELECT sample_time, metric_name, metric_value, status
 						FROM metrics
@@ -625,20 +575,9 @@ export const reconstructCycleBoundaries = defineTool({
 							AND sample_time <= ${partEvent.sampleTime}
 						AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) IN (
 							'spindle_state',
-							'cutting_time',
-							'spindle_time',
-							'spindle_speed'
+							'cutting_time'
 						)
 						ORDER BY sample_time, metric_name
-					`,
-					db`
-						SELECT op_date, availability
-						FROM metrics_availability_15s
-						WHERE organization_id = ${run.organization_slug}
-							AND machine_id = ${machineKey}
-							AND op_date >= ${searchBoundary}
-							AND op_date <= ${partEvent.sampleTime}
-						ORDER BY op_date
 					`,
 					db`
 						SELECT sample_time, metric_name, metric_value, status
@@ -665,12 +604,6 @@ export const reconstructCycleBoundaries = defineTool({
 						status: row.status,
 					})),
 				);
-				availability.push(
-					...(queriedAvailabilityRows as unknown as AvailabilityRow[]).map((row) => ({
-						sampleTime: toIso(row.op_date) ?? "",
-						availability: row.availability,
-					})),
-				);
 				searchBoundary = partEvent.sampleTime;
 			}
 		}
@@ -689,18 +622,12 @@ export const reconstructCycleBoundaries = defineTool({
 				]),
 			).values(),
 		];
-		const uniqueAvailability = [
-			...new Map(
-				availability.map((sample) => [`${sample.sampleTime}|${sample.availability}`, sample]),
-			).values(),
-		];
 		const cycles = reconstructCycleBoundariesFromEvidence({
 			productionRunId: input.productionRunId,
 			runStart,
 			plannedCycleDurationSeconds,
 			partEvents,
 			metrics: uniqueMetrics,
-			availability: uniqueAvailability,
 		});
 
 		return {

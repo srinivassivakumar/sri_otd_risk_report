@@ -98,6 +98,33 @@
     "limitations": ["Classification determines which events count as standard cycles.", "Results depend on telemetry sequence quality."],
     "tuning": ["How should missing or duplicated part counts be handled?", "Should downtime thresholds vary by operation?"]
   },
+  "reconstructCycleBoundaries": {
+    "domain": "Cycle Data Quality",
+    "businessQuestion": "When did each linked STANDARD cycle most defensibly start and end?",
+    "users": ["Cycle-profile skill", "Supervisor", "Data-quality analyst"],
+    "decision": "Decide which cycle boundaries are defensible enough to support pace analysis.",
+    "meaning": "Reconstructs STANDARD cycle starts from narrow telemetry windows, preferring spindle-state evidence and exposing fallback or invalid-cycle issues.",
+    "limitations": ["Only linked STANDARD part events are reconstructed.", "Fallback starts reduce confidence when spindle-state evidence is unavailable."],
+    "tuning": ["Should fallback ordering vary by machine/controller?", "Should invalid-short thresholds eventually use historical baselines before planned cycle time?"]
+  },
+  "classifyCycleBurden": {
+    "domain": "Cycle Data Quality",
+    "businessQuestion": "Which reconstructed cycles are usable production evidence, and which are setup, warmup, rework, or short-cycle burden?",
+    "users": ["Cycle-profile skill", "Supervisor", "Data-quality analyst"],
+    "decision": "Separate usable STANDARD production pace from burden and data-quality issues before estimating performance.",
+    "meaning": "Classifies reconstructed cycle durations into accepted STANDARD cycles, setup/inter-cycle warmup candidates, rework burden, invalid cycles, and unclassified short-cycle burden.",
+    "limitations": ["Warmup classification depends on reconstructed cycle duration, planned cycle duration, and sequence context.", "Rework burden depends on part-event classification quality."],
+    "tuning": ["Should warmup thresholds be configurable by organization or operation?", "Should burden classification use historical baselines once Task 4 is available?"]
+  },
+  "computeHistoricalBaseline": {
+    "domain": "Historical Performance",
+    "businessQuestion": "What cycle-duration baseline is supported by prior comparable runs?",
+    "users": ["Cycle-profile skill", "Planner", "Data-quality analyst"],
+    "decision": "Choose a defensible historical cycle-duration estimate and confidence level for planning or prediction.",
+    "meaning": "Computes a historical median and confidence metadata from accepted STANDARD cycles produced by the cycle-burden classifier.",
+    "limitations": ["Only prior completed runs for the same part and operation are considered.", "Baseline quality depends on upstream boundary reconstruction and burden classification."],
+    "tuning": ["Should comparable runs require the same target quantity or machine?", "Should recency weighting be added after baseline behavior is validated?"]
+  },
   "computeOperationRiskFeatures": {
     "domain": "OTD Risk",
     "businessQuestion": "Which open operations are likely to miss their planned finish, and why?",

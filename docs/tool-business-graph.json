@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-20T09:50:43.595Z",
+  "generatedAt": "2026-07-21T11:21:38.067Z",
   "tools": [
     {
       "id": "runCycleProfile",
@@ -204,6 +204,123 @@
         "tuning": [
           "Should exact target quantity remain mandatory?",
           "Should comparable machines be grouped or separated?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "classifyCycleBurden",
+      "file": "tools/classifyCycleBurden.ts",
+      "line": 662,
+      "description": "Classifies reconstructed cycles into usable STANDARD production, invalid cycles, setup or inter-cycle warmup candidates, rework burden, and unclassified short-cycle burden.",
+      "inputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runStart",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "runEnd",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "plannedCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runStart",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "runEnd",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "plannedCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT pr.id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced, so.assigned_machine_id, so.estimated_cycle_time_minutes, m.name AS machine_name, o.slug AS organization_slug FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = pr.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE pr.id = ? AND pr.organization_id = ? LIMIT 1",
+        "SELECT sample_time, part_count, classification, cycle_time FROM part_events WHERE production_run_id = ? AND organization_id = ? ORDER BY sample_time, part_count"
+      ],
+      "edgeCases": [
+        "!run -> run: null, classification: emptyClassification, runIssues: [] };"
+      ],
+      "tests": [
+        "tools/classifyCycleBurden.test.ts"
+      ],
+      "business": {
+        "domain": "Cycle Data Quality",
+        "businessQuestion": "Which reconstructed cycles are usable production evidence, and which are setup, warmup, rework, or short-cycle burden?",
+        "users": [
+          "Cycle-profile skill",
+          "Supervisor",
+          "Data-quality analyst"
+        ],
+        "decision": "Separate usable STANDARD production pace from burden and data-quality issues before estimating performance.",
+        "meaning": "Classifies reconstructed cycle durations into accepted STANDARD cycles, setup/inter-cycle warmup candidates, rework burden, invalid cycles, and unclassified short-cycle burden.",
+        "limitations": [
+          "Warmup classification depends on reconstructed cycle duration, planned cycle duration, and sequence context.",
+          "Rework burden depends on part-event classification quality."
+        ],
+        "tuning": [
+          "Should warmup thresholds be configurable by organization or operation?",
+          "Should burden classification use historical baselines once Task 4 is available?"
         ]
       },
       "metadataStatus": "complete"
@@ -870,6 +987,171 @@
         "tuning": [
           "Is 20 samples appropriate for every operation?",
           "Should rework or machine changes affect the sample window?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
+      "id": "computeHistoricalBaseline",
+      "file": "tools/computeHistoricalBaseline.ts",
+      "line": 298,
+      "description": "Builds a historical cycle-duration baseline and confidence assessment from earlier comparable runs using only accepted STANDARD cycles produced by cycle burden classification.",
+      "inputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "stability",
+          "type": "union",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "acceptedStandardCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "medianCycleDurationSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "invalidCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unclassifiedShortCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runIssueCodes",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "partNo",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "operationNumber",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "stability",
+          "type": "union",
+          "required": true
+        },
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "startedAt",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "acceptedStandardCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "medianCycleDurationSeconds",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "invalidCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "unclassifiedShortCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runIssueCodes",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "tables": [
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT pr.id, so.part_no, so.operation_number, pr.actual_start_time FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id WHERE pr.id = ? AND pr.organization_id = ? LIMIT 1",
+        "SELECT pr.id, pr.actual_start_time FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id WHERE pr.organization_id = ? AND so.part_no = ? AND so.operation_number = ? AND pr.id <> ? AND pr.actual_start_time < ? AND pr.actual_end_time IS NOT NULL AND pr.status = 'completed' ORDER BY pr.actual_start_time DESC, pr.id DESC LIMIT ?"
+      ],
+      "edgeCases": [
+        "unexplainedCount > 0 -> ",
+        "!referenceRun -> "
+      ],
+      "tests": [
+        "tools/computeHistoricalBaseline.test.ts"
+      ],
+      "business": {
+        "domain": "Historical Performance",
+        "businessQuestion": "What cycle-duration baseline is supported by prior comparable runs?",
+        "users": [
+          "Cycle-profile skill",
+          "Planner",
+          "Data-quality analyst"
+        ],
+        "decision": "Choose a defensible historical cycle-duration estimate and confidence level for planning or prediction.",
+        "meaning": "Computes a historical median and confidence metadata from accepted STANDARD cycles produced by the cycle-burden classifier.",
+        "limitations": [
+          "Only prior completed runs for the same part and operation are considered.",
+          "Baseline quality depends on upstream boundary reconstruction and burden classification."
+        ],
+        "tuning": [
+          "Should comparable runs require the same target quantity or machine?",
+          "Should recency weighting be added after baseline behavior is validated?"
         ]
       },
       "metadataStatus": "complete"
@@ -2529,6 +2811,151 @@
       "metadataStatus": "complete"
     },
     {
+      "id": "reconstructCycleBoundaries",
+      "file": "tools/reconstructCycleBoundaries.ts",
+      "line": 495,
+      "description": "Reconstructs STANDARD cycle boundaries for one production run from narrow telemetry windows and returns audit evidence plus cycle and run quality issues.",
+      "inputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runStart",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "runEnd",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineKey",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "productionRunId",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "runStart",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "runEnd",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "quantityProduced",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "standardCycleCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "plannedCycleDurationSeconds",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineId",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineName",
+          "type": "nullable",
+          "required": true
+        },
+        {
+          "name": "machineKey",
+          "type": "nullable",
+          "required": true
+        }
+      ],
+      "tables": [
+        "machines",
+        "metrics",
+        "organizations",
+        "part_events",
+        "production_runs",
+        "scheduled_operations"
+      ],
+      "queries": [
+        "SELECT pr.id, pr.actual_start_time, pr.actual_end_time, pr.quantity_produced, so.estimated_cycle_time_minutes, so.assigned_machine_id, m.name AS machine_name, o.slug AS organization_slug FROM production_runs pr JOIN scheduled_operations so ON so.id = pr.scheduled_operation_id JOIN organizations o ON o.id = pr.organization_id LEFT JOIN machines m ON m.id = so.assigned_machine_id AND m.organization_id = so.organization_id WHERE pr.id = ? AND pr.organization_id = ? LIMIT 1",
+        "SELECT sample_time, part_count, cycle_time, classification FROM part_events WHERE production_run_id = ? AND organization_id = ? AND classification = 'STANDARD' ORDER BY sample_time, part_count",
+        "SELECT sample_time, metric_name, metric_value, status FROM metrics WHERE organization_id = ? AND machine_id = ? AND sample_time >= ? AND sample_time <= ? AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) IN ( 'spindle_state', 'cutting_time' ) ORDER BY sample_time, metric_name",
+        "SELECT sample_time, metric_name, metric_value, status FROM metrics WHERE organization_id = ? AND machine_id = ? AND sample_time >= ?::timestamptz - interval '2 minutes' AND sample_time < ? AND LOWER(REPLACE(REPLACE(metric_name, ' ', '_'), '-', '_')) = 'spindle_state' ORDER BY sample_time DESC LIMIT 1"
+      ],
+      "edgeCases": [
+        "spindle -> ",
+        "cuttingMovement -> ",
+        "cycleTimeSeconds != null && cycleTimeSeconds > 0 -> ",
+        "plannedCycleDurationSeconds != null && plannedCycleDurationSeconds > 0 -> seconds: plannedCycleDurationSeconds, source: \"estimated_plan\" };",
+        "cycleTimeSeconds != null && cycleTimeSeconds > 0 -> seconds: cycleTimeSeconds, source: \"machine_cycle_time\" };",
+        "accepted -> cycles;"
+      ],
+      "tests": [
+        "tools/reconstructCycleBoundaries.test.ts"
+      ],
+      "business": {
+        "domain": "Cycle Data Quality",
+        "businessQuestion": "When did each linked STANDARD cycle most defensibly start and end?",
+        "users": [
+          "Cycle-profile skill",
+          "Supervisor",
+          "Data-quality analyst"
+        ],
+        "decision": "Decide which cycle boundaries are defensible enough to support pace analysis.",
+        "meaning": "Reconstructs STANDARD cycle starts from narrow telemetry windows, preferring spindle-state evidence and exposing fallback or invalid-cycle issues.",
+        "limitations": [
+          "Only linked STANDARD part events are reconstructed.",
+          "Fallback starts reduce confidence when spindle-state evidence is unavailable."
+        ],
+        "tuning": [
+          "Should fallback ordering vary by machine/controller?",
+          "Should invalid-short thresholds eventually use historical baselines before planned cycle time?"
+        ]
+      },
+      "metadataStatus": "complete"
+    },
+    {
       "id": "getRemainingCapacity",
       "file": "tools/getRemainingCapacity.ts",
       "line": 98,
@@ -2598,6 +3025,31 @@
     },
     {
       "source": "runCycleProfile",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "classifyCycleBurden",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "classifyCycleBurden",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "classifyCycleBurden",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "classifyCycleBurden",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "classifyCycleBurden",
       "target": "scheduled_operations",
       "kind": "table-lineage"
     },
@@ -2673,6 +3125,16 @@
     },
     {
       "source": "getOperationProgress",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "computeHistoricalBaseline",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "computeHistoricalBaseline",
       "target": "scheduled_operations",
       "kind": "table-lineage"
     },
@@ -2802,6 +3264,36 @@
       "kind": "table-lineage"
     },
     {
+      "source": "reconstructCycleBoundaries",
+      "target": "machines",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "reconstructCycleBoundaries",
+      "target": "metrics",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "reconstructCycleBoundaries",
+      "target": "organizations",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "reconstructCycleBoundaries",
+      "target": "part_events",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "reconstructCycleBoundaries",
+      "target": "production_runs",
+      "kind": "table-lineage"
+    },
+    {
+      "source": "reconstructCycleBoundaries",
+      "target": "scheduled_operations",
+      "kind": "table-lineage"
+    },
+    {
       "source": "getRemainingCapacity",
       "target": "account",
       "kind": "table-lineage"
@@ -2840,9 +3332,11 @@
   "missingBusinessMetadata": [],
   "toolIds": [
     "runCycleProfile",
+    "classifyCycleBurden",
     "getRunEvidence",
     "getUpcomingUnavailability",
     "getOperationProgress",
+    "computeHistoricalBaseline",
     "getUpstreamChainStatus",
     "generateOtdRiskHtml",
     "getOperationContext",
@@ -2852,6 +3346,7 @@
     "calculatePartDowntime",
     "getOpenOperations",
     "getPartOperationHistory",
+    "reconstructCycleBoundaries",
     "getRemainingCapacity"
   ]
 }

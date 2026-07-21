@@ -3,14 +3,13 @@ import { createDataQualityIssue } from "./cycleDataQualityIssues.js";
 import {
 	classifyCyclesAndBurdenFromEvidence,
 	type BurdenPartEvent,
-	type SpindleStateSample,
 } from "./classifyCycleBurden.js";
 import type { ReconstructedCycleBoundary } from "./reconstructCycleBoundaries.js";
 
 const runStart = "2026-07-06T08:00:00.000Z";
 const runEnd = "2026-07-06T10:00:00.000Z";
 
-function sample(sampleTime: string, metricValue: number): SpindleStateSample {
+function sample(sampleTime: string, metricValue: number): { sampleTime: string; metricValue: number } {
 	return { sampleTime, metricValue };
 }
 
@@ -81,7 +80,7 @@ function invalidShortIssue(cycleStart: string, cycleEnd: string) {
 function classify(
 	reconstructedCycles: ReconstructedCycleBoundary[],
 	partEvents: BurdenPartEvent[],
-	spindleSamples: SpindleStateSample[],
+	_spindleSamples: Array<{ sampleTime: string; metricValue: number }>,
 	plannedCycleDurationSeconds: number | null = 2400,
 ) {
 	return classifyCyclesAndBurdenFromEvidence({
@@ -91,7 +90,6 @@ function classify(
 		plannedCycleDurationSeconds,
 		reconstructedCycles,
 		partEvents,
-		spindleSamples,
 	});
 }
 
@@ -119,7 +117,7 @@ test("classifies a one-minute episode before normal production as setup warmup",
 	expect(result.setupWarmupCandidates).toHaveLength(1);
 	expect(result.setupWarmupCandidates[0]).toMatchObject({
 		cycleDurationSeconds: 60,
-		cycleToPlanRatio: 0.03,
+		cycleToPlanRatio: 0.025,
 		contextSignals: ["before_first_standard_cycle", "no_normal_production_pattern"],
 	});
 	expect(result.setupWarmupCandidates[0]?.issue.code).toBe("setup_warmup_candidate");
@@ -234,7 +232,7 @@ test("separates suspicious short cycles as unclassified burden", () => {
 	expect(result.unclassifiedShortCycleBurden.events[0]?.issue.code).toBe("suspicious_short_cycle");
 });
 
-test("separates rework and moves the pace start after the rework boundary", () => {
+test("separates rework and moves the pace start to the rework boundary fallback", () => {
 	const result = classify(
 		[cycle(1, 2, "2026-07-06T08:01:00.000Z", "2026-07-06T08:30:00.000Z")],
 		[part(1, "2026-07-06T08:05:00.000Z", "REWORK", 240), part(2, "2026-07-06T08:30:00.000Z")],
@@ -253,8 +251,11 @@ test("separates rework and moves the pace start after the rework boundary", () =
 	});
 	expect(result.acceptedStandardCycles[0]).toMatchObject({
 		originalCycleStart: "2026-07-06T08:01:00.000Z",
-		paceCycleStart: "2026-07-06T08:10:00.000Z",
-		cycleDurationSeconds: 1200,
+		paceCycleStart: "2026-07-06T08:05:00.000Z",
+		cycleDurationSeconds: 1500,
+		inferenceSource: "fallback",
+		fallbackSource: "search_boundary",
+		confidenceImpact: "moderate",
 	});
 });
 
@@ -336,7 +337,7 @@ test("60s reconstructed cycle on 40min plan is a warmup candidate", () => {
 	expect(result.setupWarmupCandidates).toHaveLength(1);
 	expect(result.setupWarmupCandidates[0]).toMatchObject({
 		cycleDurationSeconds: 60,
-		cycleToPlanRatio: 0.03,
+		cycleToPlanRatio: 0.025,
 	});
 });
 

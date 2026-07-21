@@ -21,7 +21,7 @@ function run(
 		acceptedStandardCycles: durations.map((cycleDurationSeconds) => ({
 			cycleDurationSeconds,
 			inferenceSource: options.fallback ? "fallback" : "spindle_state",
-			fallbackSource: options.fallback ? "availability_active" : null,
+			fallbackSource: options.fallback ? "sample_time_minus_cycle_time" : null,
 		})),
 		runIssues: options.issues ?? [],
 		invalidCycleCount: options.invalidCycleCount ?? 0,

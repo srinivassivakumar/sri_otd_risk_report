@@ -7,6 +7,10 @@ export function roundToTwoDecimals(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
+export function roundToFourDecimals(value: number): number {
+	return Math.round(value * 10000) / 10000;
+}
+
 export function minutesBetween(start: Date | string, end: Date | string): number {
 	return (new Date(end).getTime() - new Date(start).getTime()) / 60000;
 }

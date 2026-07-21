@@ -6,7 +6,7 @@ import {
 	type DataQualityIssue,
 	type WarmupContextSignal,
 } from "./cycleDataQualityIssues.js";
-import { roundToTwoDecimals, toIso } from "./evidenceUtils.js";
+import { roundToFourDecimals, roundToTwoDecimals, toIso } from "./evidenceUtils.js";
 import {
 	createQuantityMismatchIssues,
 	reconstructCycleBoundaries,
@@ -18,11 +18,6 @@ export type BurdenPartEvent = {
 	partCount: number;
 	classification: string;
 	cycleTimeSeconds: number | null;
-};
-
-export type SpindleStateSample = {
-	sampleTime: string;
-	metricValue: number | null;
 };
 
 export type AcceptedStandardCycle = {
@@ -120,7 +115,6 @@ type ClassifyCycleBurdenInput = {
 	plannedCycleDurationSeconds: number | null;
 	reconstructedCycles: ReconstructedCycleBoundary[];
 	partEvents: BurdenPartEvent[];
-	spindleSamples: SpindleStateSample[];
 };
 
 type RunRow = {
@@ -141,16 +135,12 @@ type PartEventRow = {
 	cycle_time: number | string | null;
 };
 
-type SpindleRow = {
-	sample_time: Date | string;
-	metric_value: number | string | null;
-};
-
 type CycleFeature = {
 	cycle: ReconstructedCycleBoundary;
 	cycleStart: string;
 	cycleDurationSeconds: number;
 	cycleToPlanRatio: number | null;
+	rawCycleToPlanRatio: number | null;
 	warmupTimeMatch: boolean;
 	suspiciousShort: boolean;
 	blockingIssues: DataQualityIssue[];
@@ -162,25 +152,6 @@ function timeMs(value: string): number {
 
 function sum(values: number[]): number {
 	return roundToTwoDecimals(values.reduce((total, value) => total + value, 0));
-}
-
-function firstActiveSampleAtOrAfter(
-	samples: SpindleStateSample[],
-	floor: string,
-	end: string,
-): string | null {
-	const floorMs = timeMs(floor);
-	const endMs = timeMs(end);
-	return (
-		[...samples]
-			.sort((a, b) => timeMs(a.sampleTime) - timeMs(b.sampleTime))
-			.find(
-				(sample) =>
-					sample.metricValue === 1 &&
-					timeMs(sample.sampleTime) >= floorMs &&
-					timeMs(sample.sampleTime) <= endMs,
-			)?.sampleTime ?? null
-	);
 }
 
 function matchingPartEvent(
@@ -203,22 +174,25 @@ function createCycleFeatures(input: ClassifyCycleBurdenInput): CycleFeature[] {
 		const cycleDurationSeconds = roundToTwoDecimals(
 			Math.max(0, (timeMs(cycle.cycleEnd) - timeMs(cycleStart)) / 1000),
 		);
-		const cycleToPlanRatio =
+		const rawCycleToPlanRatio =
 			input.plannedCycleDurationSeconds != null && input.plannedCycleDurationSeconds > 0
-				? roundToTwoDecimals(cycleDurationSeconds / input.plannedCycleDurationSeconds)
+				? cycleDurationSeconds / input.plannedCycleDurationSeconds
 				: null;
+		const cycleToPlanRatio =
+			rawCycleToPlanRatio == null ? null : roundToFourDecimals(rawCycleToPlanRatio);
 		const warmupTimeMatch =
 			cycleDurationSeconds >= 48 &&
 			cycleDurationSeconds <= 72 &&
-			cycleToPlanRatio != null &&
-			cycleToPlanRatio < 0.05;
-		const suspiciousShort = cycleToPlanRatio != null && cycleToPlanRatio < 0.25;
+			rawCycleToPlanRatio != null &&
+			rawCycleToPlanRatio < 0.05;
+		const suspiciousShort = rawCycleToPlanRatio != null && rawCycleToPlanRatio < 0.25;
 		const blockingIssues = cycle.issues.filter((issue) => issue.confidenceImpact === "blocking");
 		return {
 			cycle,
 			cycleStart,
 			cycleDurationSeconds,
 			cycleToPlanRatio,
+			rawCycleToPlanRatio,
 			warmupTimeMatch,
 			suspiciousShort,
 			blockingIssues,
@@ -260,7 +234,7 @@ function warmupCandidate(
 	code: "setup_warmup_candidate" | "inter_cycle_warmup_candidate",
 ): WarmupCandidate {
 	const plannedCycleDurationSeconds = input.plannedCycleDurationSeconds ?? 0;
-	const cycleToPlanRatio = roundToTwoDecimals(
+	const cycleToPlanRatio = roundToFourDecimals(
 		feature.cycleDurationSeconds / plannedCycleDurationSeconds,
 	);
 	const evidence = {
@@ -296,7 +270,7 @@ function unclassifiedShortCycle(
 	reason: UnclassifiedShortCycle["reason"],
 ): UnclassifiedShortCycle {
 	const plannedCycleDurationSeconds = input.plannedCycleDurationSeconds ?? 0;
-	const ratioToPlan = roundToTwoDecimals(
+	const ratioToPlan = roundToFourDecimals(
 		feature.cycleDurationSeconds / plannedCycleDurationSeconds,
 	);
 	const issue = createDataQualityIssue("suspicious_short_cycle", {
@@ -431,19 +405,9 @@ export function classifyCyclesAndBurdenFromEvidence(
 		let paceCycleStart = feature.cycleStart;
 		let paceInferenceSource = feature.cycle.inferenceSource;
 		let paceFallbackSource = feature.cycle.fallbackSource;
-		let paceConfidenceImpact = feature.cycle.confidenceImpact;
-		const paceIssues: DataQualityIssue[] = [...feature.cycle.issues];
-		if (timeMs(paceCycleStart) < timeMs(paceFloor)) {
-			const shiftedSpindleStart = firstActiveSampleAtOrAfter(
-				input.spindleSamples,
-				paceFloor,
-				feature.cycle.cycleEnd,
-			);
-			if (shiftedSpindleStart) {
-				paceCycleStart = shiftedSpindleStart;
-				paceInferenceSource = "spindle_state";
-				paceFallbackSource = null;
-			} else {
+			let paceConfidenceImpact = feature.cycle.confidenceImpact;
+			const paceIssues: DataQualityIssue[] = [...feature.cycle.issues];
+			if (timeMs(paceCycleStart) < timeMs(paceFloor)) {
 				paceCycleStart = paceFloor;
 				paceInferenceSource = "fallback";
 				paceFallbackSource = "search_boundary";
@@ -458,7 +422,6 @@ export function classifyCyclesAndBurdenFromEvidence(
 					}),
 				);
 			}
-		}
 		const cycleDurationSeconds = roundToTwoDecimals(
 			Math.max(0, (timeMs(feature.cycle.cycleEnd) - timeMs(paceCycleStart)) / 1000),
 		);
@@ -472,7 +435,7 @@ export function classifyCyclesAndBurdenFromEvidence(
 					cycleDurationSeconds,
 					baselineDurationSeconds: input.plannedCycleDurationSeconds,
 					baselineSource: "estimated_plan",
-					ratioToBaseline: roundToTwoDecimals(adjustedRatio),
+					ratioToBaseline: roundToFourDecimals(adjustedRatio),
 				});
 				invalidCycles.push({
 					productionRunId: input.productionRunId,
@@ -494,7 +457,8 @@ export function classifyCyclesAndBurdenFromEvidence(
 							...feature,
 							cycleStart: paceCycleStart,
 							cycleDurationSeconds,
-							cycleToPlanRatio: roundToTwoDecimals(adjustedRatio),
+							cycleToPlanRatio: roundToFourDecimals(adjustedRatio),
+							rawCycleToPlanRatio: adjustedRatio,
 						},
 						"suspicious_short_cycle",
 					),
@@ -622,15 +586,12 @@ const classificationSchema = v.object({
 			cycleEnd: v.string(),
 			cycleDurationSeconds: v.number(),
 			inferenceSource: v.nullable(v.union([v.literal("spindle_state"), v.literal("fallback")])),
-			fallbackSource: v.nullable(
-				v.union([
-					v.literal("cutting_signal"),
-					v.literal("execution_signal"),
-					v.literal("spindle_speed_signal"),
-					v.literal("availability_active"),
-					v.literal("sample_time_minus_cycle_time"),
-					v.literal("search_boundary"),
-				]),
+				fallbackSource: v.nullable(
+					v.union([
+						v.literal("cutting_signal"),
+						v.literal("sample_time_minus_cycle_time"),
+						v.literal("search_boundary"),
+					]),
 			),
 			confidenceImpact: v.nullable(v.union([v.literal("moderate"), v.literal("blocking")])),
 			issues: v.array(issueSchema),
@@ -751,7 +712,6 @@ export const classifyCycleBurden = defineTool({
 			plannedCycleDurationSeconds: null,
 			reconstructedCycles: [],
 			partEvents: [],
-			spindleSamples: [],
 		});
 		if (!run) {
 			return { run: null, classification: emptyClassification, runIssues: [] };
@@ -780,38 +740,6 @@ export const classifyCycleBurden = defineTool({
 				latestEventEnd ? timeMs(latestEventEnd) : 0,
 			),
 		).toISOString();
-		let spindleSamples: SpindleStateSample[] = [];
-
-		if (run.machine_name) {
-			const spindleRows = (await db`
-				(
-					SELECT sample_time, metric_value
-					FROM metrics
-					WHERE organization_id = ${run.organization_slug}
-						AND machine_id = ${run.machine_name}
-						AND metric_name = 'spindle_state'
-						AND sample_time < ${runStart}
-					ORDER BY sample_time DESC
-					LIMIT 1
-				)
-				UNION ALL
-				(
-					SELECT sample_time, metric_value
-					FROM metrics
-					WHERE organization_id = ${run.organization_slug}
-						AND machine_id = ${run.machine_name}
-						AND metric_name = 'spindle_state'
-						AND sample_time >= ${runStart}
-						AND sample_time <= ${runEnd}
-				)
-				ORDER BY sample_time
-			`) as unknown as SpindleRow[];
-			spindleSamples = spindleRows.map((row) => ({
-				sampleTime: toIso(row.sample_time) ?? "",
-				metricValue: row.metric_value == null ? null : Number(row.metric_value),
-			}));
-		}
-
 		const reconstructed = await reconstructCycleBoundaries.run({ input });
 		const plannedCycleDurationSeconds =
 			run.estimated_cycle_time_minutes == null
@@ -824,7 +752,6 @@ export const classifyCycleBurden = defineTool({
 			plannedCycleDurationSeconds,
 			reconstructedCycles: reconstructed.cycles as ReconstructedCycleBoundary[],
 			partEvents,
-			spindleSamples,
 		});
 		const runIssues: DataQualityIssue[] = [
 			...(reconstructed.runIssues.filter(

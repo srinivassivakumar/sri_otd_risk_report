@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import {
 	createQuantityMismatchIssues,
 	reconstructCycleBoundariesFromEvidence,
-	type CycleAvailabilitySample,
 	type CycleMetricSample,
 	type CyclePartEvent,
 } from "./reconstructCycleBoundaries.js";
@@ -31,10 +30,6 @@ function metric(
 	return { metricName, sampleTime, metricValue, status };
 }
 
-function availability(sampleTime: string, state: string): CycleAvailabilitySample {
-	return { sampleTime, availability: state };
-}
-
 test("uses run start for the first cycle and the previous accepted end for the next cycle", () => {
 	const cycles = reconstructCycleBoundariesFromEvidence({
 		productionRunId: 2407,
@@ -44,7 +39,6 @@ test("uses run start for the first cycle and the previous accepted end for the n
 			metric("spindle_state", "2026-07-06T08:05:00.000Z", 1),
 			metric("spindle_state", "2026-07-06T08:24:00.000Z", 1),
 		],
-		availability: [],
 	});
 
 	expect(cycles).toHaveLength(2);
@@ -77,17 +71,15 @@ test("uses run start for the first cycle and the previous accepted end for the n
 	});
 });
 
-test("prefers cutting activity over earlier lower-priority signals", () => {
+test("uses cutting activity before logged-start fallback", () => {
 	const cycles = reconstructCycleBoundariesFromEvidence({
 		productionRunId: 2407,
 		runStart,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z", 900)],
 		metrics: [
-			metric("spindle_speed", "2026-07-06T08:02:00.000Z", 1),
 			metric("cutting_time", "2026-07-06T08:04:00.000Z", 0),
 			metric("cutting_time", "2026-07-06T08:05:00.000Z", 1),
 		],
-		availability: [availability("2026-07-06T08:01:00.000Z", "ACTIVE")],
 	});
 
 	expect(cycles[0]).toMatchObject({
@@ -109,44 +101,11 @@ test("uses cutting counter movement", () => {
 			metric("cutting_time", "2026-07-06T08:01:00.000Z", 10),
 			metric("cutting_time", "2026-07-06T08:04:00.000Z", 11),
 		],
-		availability: [],
 	});
 
 	expect(cycles[0]).toMatchObject({
 		cycleStart: "2026-07-06T08:04:00.000Z",
 		fallbackSource: "cutting_signal",
-		accepted: true,
-	});
-});
-
-test("uses spindle speed signal when spindle and cutting evidence are unavailable", () => {
-	const cycles = reconstructCycleBoundariesFromEvidence({
-		productionRunId: 2407,
-		runStart,
-		partEvents: [part(1, "2026-07-06T08:20:00.000Z")],
-		metrics: [metric("spindle_speed", "2026-07-06T08:06:00.000Z", 1)],
-		availability: [],
-	});
-
-	expect(cycles[0]).toMatchObject({
-		cycleStart: "2026-07-06T08:06:00.000Z",
-		fallbackSource: "spindle_speed_signal",
-		accepted: true,
-	});
-});
-
-test("uses active availability when stronger telemetry is unavailable", () => {
-	const cycles = reconstructCycleBoundariesFromEvidence({
-		productionRunId: 2407,
-		runStart,
-		partEvents: [part(1, "2026-07-06T08:20:00.000Z")],
-		metrics: [],
-		availability: [availability("2026-07-06T08:07:00.000Z", "ACTIVE")],
-	});
-
-	expect(cycles[0]).toMatchObject({
-		cycleStart: "2026-07-06T08:07:00.000Z",
-		fallbackSource: "availability_active",
 		accepted: true,
 	});
 });
@@ -157,7 +116,6 @@ test("uses sample time minus cycle time as the final fallback", () => {
 		runStart,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z", 900)],
 		metrics: [],
-		availability: [],
 	});
 
 	expect(cycles[0]).toMatchObject({
@@ -173,7 +131,6 @@ test("uses the search boundary as the documented final fallback", () => {
 		runStart,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z")],
 		metrics: [],
-		availability: [],
 	});
 
 	expect(cycles[0]).toMatchObject({
@@ -195,7 +152,6 @@ test("does not advance the boundary after a rejected cycle", () => {
 		plannedCycleDurationSeconds: 12000,
 		partEvents: [part(1, "2026-07-06T08:20:00.000Z"), part(2, "2026-07-06T08:40:00.000Z")],
 		metrics: [metric("spindle_state", "2026-07-06T08:05:00.000Z", 1)],
-		availability: [],
 	});
 
 	expect(cycles[0]?.accepted).toBe(false);
@@ -226,7 +182,6 @@ test("ignores REWORK events when reconstructing and advancing STANDARD boundarie
 			metric("spindle_state", "2026-07-20T01:45:58.670Z", 1),
 			metric("spindle_state", "2026-07-20T01:46:03.666Z", 1),
 		],
-		availability: [],
 	});
 
 	expect(cycles).toHaveLength(1);
@@ -258,7 +213,6 @@ test("flags run 2394 as an invalid short STANDARD cycle", () => {
 		plannedCycleDurationSeconds: 12000,
 		partEvents: [part(1, "2026-07-13T17:37:13.667Z", 6298)],
 		metrics: [metric("spindle_state", "2026-07-13T17:35:28.706Z", 1)],
-		availability: [],
 	});
 
 	expect(cycles[0]).toMatchObject({
@@ -331,10 +285,9 @@ test.each([
 				classification: "REWORK",
 			},
 			part(2, auditCase.cycleEnd),
-		],
-		metrics: [metric("spindle_state", auditCase.cycleStart, 1)],
-		availability: [],
-	});
+			],
+			metrics: [metric("spindle_state", auditCase.cycleStart, 1)],
+		});
 
 	expect(cycles).toHaveLength(1);
 	expect(cycles[0]).toMatchObject({
