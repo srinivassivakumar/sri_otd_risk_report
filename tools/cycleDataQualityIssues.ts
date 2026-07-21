@@ -13,7 +13,8 @@ export type CycleStartFallbackSource =
 	| "cutting_signal"
 	| "execution_signal"
 	| "availability_active"
-	| "sample_time_minus_cycle_time";
+	| "sample_time_minus_cycle_time"
+	| "search_boundary";
 
 export type BaselineSource = "historical" | "estimated_plan";
 
