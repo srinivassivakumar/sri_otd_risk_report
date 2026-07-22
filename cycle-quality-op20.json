@@ -1,0 +1,115 @@
+{
+  "target": {
+    "organizationId": 3,
+    "organizationSlug": "cyient",
+    "productionRunId": 2500,
+    "partNo": "DH756-0275-430-3MC",
+    "operationNumber": 20,
+    "operationName": "MILLING",
+    "targetQuantity": 5,
+    "quantityProduced": 5,
+    "machineName": "VMC-21",
+    "startedAt": "2026-07-16T17:49:28.520Z",
+    "endedAt": "2026-07-17T00:35:10.416Z"
+  },
+  "stage1IssueModel": {
+    "boundaryRunIssueCounts": {
+      "quantity_cycle_mismatch": 1
+    },
+    "burdenRunIssueCounts": {
+      "quantity_cycle_mismatch": 1,
+      "severe_quantity_cycle_mismatch": 1,
+      "downtime_ambiguous_run_link": 12
+    },
+    "baselineIssueCounts": {
+      "limited_history": 1
+    },
+    "allIssueCounts": {
+      "quantity_cycle_mismatch": 2,
+      "severe_quantity_cycle_mismatch": 1,
+      "downtime_ambiguous_run_link": 12,
+      "limited_history": 1
+    }
+  },
+  "stage2CycleBoundaries": {
+    "totalStandardPartEvents": 1,
+    "acceptedBoundaryCount": 1,
+    "rejectedBoundaryCount": 0,
+    "spindleInferredCount": 1,
+    "fallbackBoundaryCount": 0,
+    "cycleIssueCounts": {},
+    "previewCycles": [
+      {
+        "cycleIndex": 1,
+        "partCount": 516,
+        "searchBoundary": "2026-07-16T17:49:28.520Z",
+        "searchBoundarySource": "production_runs.actual_start_time",
+        "cycleStart": "2026-07-16T18:24:33.619Z",
+        "cycleEnd": "2026-07-16T23:33:38.623Z",
+        "durationSeconds": 18545,
+        "inferenceSource": "spindle_state",
+        "fallbackSource": null,
+        "accepted": true,
+        "issueCodes": []
+      }
+    ]
+  },
+  "stage3CycleBurdenClassification": {
+    "summary": {
+      "acceptedStandardCycleCount": 1,
+      "invalidCycleCount": 0,
+      "setupWarmupCount": 0,
+      "interCycleWarmupCount": 0,
+      "reworkEventCount": 0,
+      "unclassifiedShortCycleCount": 0,
+      "usableStandardCycleSeconds": 18545,
+      "setupWarmupSeconds": 0,
+      "interCycleWarmupSeconds": 0,
+      "reworkSeconds": 0,
+      "unclassifiedShortCycleSeconds": 0
+    },
+    "acceptedStandardSample": [
+      {
+        "productionRunId": 2500,
+        "cycleIndex": 1,
+        "partCount": 516,
+        "originalCycleStart": "2026-07-16T18:24:33.619Z",
+        "paceCycleStart": "2026-07-16T18:24:33.619Z",
+        "cycleEnd": "2026-07-16T23:33:38.623Z",
+        "cycleDurationSeconds": 18545,
+        "inferenceSource": "spindle_state",
+        "fallbackSource": null,
+        "confidenceImpact": null,
+        "issues": []
+      }
+    ],
+    "invalidCycleIssueCounts": {},
+    "unclassifiedShortCycleCount": 0
+  },
+  "stage4HistoricalBaselineAndConfidence": {
+    "candidatePriorRunCount": 3,
+    "usableHistoryRunCount": 0,
+    "usableStandardCycleCount": 0,
+    "historicalMedianCycleDurationSeconds": null,
+    "variation": {
+      "minimumSeconds": null,
+      "maximumSeconds": null,
+      "spreadSeconds": null,
+      "lowerQuartileSeconds": null,
+      "upperQuartileSeconds": null,
+      "interquartileRangeSeconds": null,
+      "relativeInterquartileRange": null,
+      "stability": "insufficient"
+    },
+    "confidenceScore": 0,
+    "confidenceLabel": "low",
+    "confidenceFactors": [
+      "0 usable previous runs with 0 accepted STANDARD cycles",
+      "At least 3 usable runs are required to judge stability"
+    ],
+    "issueCounts": {
+      "limited_history": 1
+    },
+    "runs": []
+  }
+}
