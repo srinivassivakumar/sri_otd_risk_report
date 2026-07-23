@@ -1,4 +1,5 @@
 import type { DbClient } from "../../db/client.js";
+import { randomOperatorId } from "./randomOperatorId.js";
 
 type OrganizationSeed = {
 	key: string;
@@ -225,15 +226,6 @@ const defaultOperations: OperationSeed[] = [
 		status: "scheduled",
 	},
 ];
-
-function randomOperatorId(): string {
-	const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-	let result = "";
-	for (let i = 0; i < 32; i++) {
-		result += chars.charAt(Math.floor(Math.random() * chars.length));
-	}
-	return result;
-}
 
 export async function seedFixtures(
 	db: DbClient,

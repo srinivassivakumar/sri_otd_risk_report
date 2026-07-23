@@ -1,4 +1,5 @@
 import type { DbClient } from "../../db/client.js";
+import { randomOperatorId } from "./randomOperatorId.js";
 
 export type RiskDriverSeededIds = {
 	organizationId: number;
@@ -17,15 +18,6 @@ export type RiskDriverSeededIds = {
 
 const ORG_NAME = "OTD-19 Risk Driver Demo";
 const ORG_SLUG = "otd-19-risk-driver-demo";
-
-function randomOperatorId(): string {
-	const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-	let result = "";
-	for (let i = 0; i < 32; i++) {
-		result += chars.charAt(Math.floor(Math.random() * chars.length));
-	}
-	return result;
-}
 
 async function cleanupRiskDriverOrg(db: DbClient): Promise<void> {
 	const [existing] = (await db`

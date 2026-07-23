@@ -11,14 +11,17 @@ let _db: DbClient | null = null;
 
 export function getDb(): DbClient {
 	if (!_db) {
-		_db = postgres(buildUrl()) as DbClient;
+		_db = postgres(buildUrl(), { transform: { undefined: null } }) as DbClient;
 	}
 	return _db;
 }
 
 if (import.meta.main) {
 	const db = getDb();
-	const rows = await db`SELECT 1 as one`;
-	console.log(`Smoke OK: SELECT 1 = ${rows[0]?.one}`);
-	await db.end();
+	try {
+		const rows = await db`SELECT 1 as one`;
+		console.log(`Smoke OK: SELECT 1 = ${rows[0]?.one}`);
+	} finally {
+		await db.end();
+	}
 }

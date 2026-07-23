@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
 	calculateOperationRiskFeatures,
 	orchestrateOperationRiskFeatures,
+	orchestrateOperationsRiskFeatures,
 	type RiskFeatureDependencies,
 } from "./computeOperationRiskFeatures.js";
 
@@ -249,4 +250,96 @@ test("rejects an open operation without an assigned machine", async () => {
 			now,
 		),
 	).rejects.toThrow("Scheduled operation 17 has no assigned machine");
+});
+
+test("batch orchestration loads open operations once and returns partial errors", async () => {
+	let openOperationCalls = 0;
+	const dependencies = createDependencies({
+		getOpenOperations: async () => {
+			openOperationCalls += 1;
+			return {
+				operations: [
+					{
+						id: 17,
+						workOrderRef: "WO-17",
+						operationNumber: 20,
+						targetQuantity: 100,
+						plannedStartDate: "2026-07-10T06:00:00.000Z",
+						plannedFinishDate: "2026-07-10T20:00:00.000Z",
+						estimatedCycleTimeMinutes: 10,
+						assignedMachineId: 42,
+					},
+					{
+						id: 18,
+						workOrderRef: "WO-18",
+						operationNumber: 30,
+						targetQuantity: 100,
+						plannedStartDate: "2026-07-10T06:00:00.000Z",
+						plannedFinishDate: "2026-07-10T20:00:00.000Z",
+						estimatedCycleTimeMinutes: 10,
+						assignedMachineId: null,
+					},
+				],
+			};
+		},
+	});
+
+	const result = await orchestrateOperationsRiskFeatures(
+		{ organizationId: 7, scheduledOperationIds: [17, 99, 18] },
+		dependencies,
+		now,
+		2,
+	);
+
+	expect(openOperationCalls).toBe(1);
+	expect(result.features.map((feature) => feature.scheduledOperationId)).toEqual([17]);
+	expect(result.errors).toEqual([
+		{
+			scheduledOperationId: 99,
+			error: "Scheduled operation 99 is not open for organization 7",
+		},
+		{
+			scheduledOperationId: 18,
+			error: "Scheduled operation 18 has no assigned machine",
+		},
+	]);
+});
+
+test("batch orchestration respects its operation concurrency limit", async () => {
+	let active = 0;
+	let maximumActive = 0;
+	const operations = Array.from({ length: 5 }, (_, index) => ({
+		id: index + 1,
+		workOrderRef: `WO-${index + 1}`,
+		operationNumber: index + 1,
+		targetQuantity: 100,
+		plannedStartDate: "2026-07-10T06:00:00.000Z",
+		plannedFinishDate: "2026-07-10T20:00:00.000Z",
+		estimatedCycleTimeMinutes: 10,
+		assignedMachineId: index + 1,
+	}));
+	const dependencies = createDependencies({
+		getOpenOperations: async () => ({ operations }),
+		getOperationProgress: async () => {
+			active += 1;
+			maximumActive = Math.max(maximumActive, active);
+			await Bun.sleep(10);
+			active -= 1;
+			return {
+				quantityProduced: 40,
+				actualStartTime: "2026-07-10T06:30:00.000Z",
+				avgCycleTimeSeconds: 300,
+			};
+		},
+	});
+
+	const result = await orchestrateOperationsRiskFeatures(
+		{ organizationId: 7, scheduledOperationIds: operations.map((operation) => operation.id) },
+		dependencies,
+		now,
+		2,
+	);
+
+	expect(result.features).toHaveLength(5);
+	expect(maximumActive).toBeLessThanOrEqual(2);
 });

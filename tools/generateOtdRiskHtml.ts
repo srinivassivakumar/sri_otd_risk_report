@@ -1,21 +1,9 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
-import { getDb } from "../db/client.js";
-import {
-	type OperationRiskFeatures,
-	orchestrateOperationRiskFeatures,
-} from "./computeOperationRiskFeatures.js";
 
-interface OpRow {
-	id: number;
-	work_order_ref: string;
-	part_no: string;
-	operation_name: string;
-	planned_finish_date: string;
-	machine_name: string;
-}
-
-export interface EnrichedAssessment {
+export interface OtdRiskReportRow {
 	scheduledOperationId: number;
 	machineId: number;
 	machineName: string;
@@ -27,6 +15,28 @@ export interface EnrichedAssessment {
 	plannedFinishDate: string;
 	projectedFinishDate: string | null;
 }
+
+export interface OtdRiskRunMetadata {
+	executionMode: "llm" | "deterministic" | "fallback";
+	model: string;
+	toolsUsed: string[];
+	skillsUsed: string[];
+	narrativeSource?: "llm with validated fallback" | "deterministic";
+	llmNarratives?: number;
+	fallbackNarratives?: number;
+}
+
+const defaultRunMetadata: OtdRiskRunMetadata = {
+	executionMode: "deterministic",
+	model: "Not used (deterministic mode)",
+	toolsUsed: ["generateOtdRiskReport"],
+	skillsUsed: [],
+	narrativeSource: "deterministic",
+	llmNarratives: 0,
+	fallbackNarratives: 0,
+};
+
+export type EnrichedAssessment = OtdRiskReportRow;
 
 export function escapeHtml(value: string): string {
 	return value
@@ -52,7 +62,7 @@ function severityWeight(severity: "watch" | "at risk"): number {
 	return severity === "at risk" ? 1 : 0;
 }
 
-function machineSeverityWeight(ops: EnrichedAssessment[]): number {
+function machineSeverityWeight(ops: OtdRiskReportRow[]): number {
 	return ops.reduce((max, op) => Math.max(max, severityWeight(op.severity)), 0);
 }
 
@@ -60,7 +70,7 @@ function severityLabel(severity: "watch" | "at risk"): string {
 	return severity === "at risk" ? "At risk" : "Watch";
 }
 
-export function renderOperationRow(op: EnrichedAssessment): string {
+export function renderOperationRow(op: OtdRiskReportRow): string {
 	return `
         <tr class="row-${escapeHtml(op.severity.replaceAll(" ", "-"))}" data-severity="${escapeHtml(op.severity)}">
           <td class="severity-cell">
@@ -75,7 +85,7 @@ export function renderOperationRow(op: EnrichedAssessment): string {
         </tr>`;
 }
 
-export function renderMachineSection(machineName: string, ops: EnrichedAssessment[]): string {
+export function renderMachineSection(machineName: string, ops: OtdRiskReportRow[]): string {
 	const sorted = ops.toSorted((a, b) => severityWeight(b.severity) - severityWeight(a.severity));
 	const rows = sorted.map(renderOperationRow).join("");
 
@@ -107,7 +117,8 @@ export function renderMachineSection(machineName: string, ops: EnrichedAssessmen
 
 export function renderHtml(
 	orgId: number,
-	machines: Map<number, { name: string; ops: EnrichedAssessment[] }>,
+	machines: Map<number, { name: string; ops: OtdRiskReportRow[] }>,
+	metadata: OtdRiskRunMetadata = defaultRunMetadata,
 ): string {
 	const sections = Array.from(machines.entries())
 		.map(([, g]) => ({ name: g.name, ops: g.ops }))
@@ -117,6 +128,12 @@ export function renderHtml(
 		.join("");
 
 	const totalOps = Array.from(machines.values()).reduce((sum, g) => sum + g.ops.length, 0);
+	const tools = metadata.toolsUsed.length > 0 ? metadata.toolsUsed.join(", ") : "None";
+	const skills = metadata.skillsUsed.length > 0 ? metadata.skillsUsed.join(", ") : "None";
+	const narrativeSummary =
+		metadata.narrativeSource === "llm with validated fallback"
+			? `${metadata.llmNarratives ?? 0} LLM-authored, ${metadata.fallbackNarratives ?? 0} fallback`
+			: "Deterministic";
 
 	return `<!DOCTYPE html>
 <html lang="en">
@@ -128,9 +145,18 @@ export function renderHtml(
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a1a2e; background: #f4f6f8; padding: 1.5rem; }
     .page { max-width: 1400px; margin: 0 auto; }
+    .report-actions { display: flex; justify-content: flex-end; margin: 0 auto 1rem; max-width: 1400px; }
+    .print-report { background: #155eef; border: 1px solid #155eef; border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-weight: 700; padding: 0.65rem 1rem; }
+    .print-report:hover { background: #004eeb; }
     header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #d8dde6; }
     h1 { font-size: 1.5rem; line-height: 1.2; color: #0f172a; }
     .subtitle { color: #5b6472; margin-top: 0.4rem; line-height: 1.4; }
+	.run-metadata { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; margin-bottom: 1rem; padding: 1rem 1.25rem; }
+	.run-metadata h2 { color: #0f172a; font-size: 1rem; margin-bottom: 0.75rem; }
+	.metadata-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+	.metadata-item { min-width: 0; }
+	.metadata-label { color: #667085; display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 0.2rem; text-transform: uppercase; }
+	.metadata-value { color: #1d2939; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
     .machine-section { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1rem; overflow: hidden; }
     .machine-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid #edf1f5; }
     .machine-name { font-size: 1.1rem; line-height: 1.2; color: #0f172a; }
@@ -163,122 +189,68 @@ export function renderHtml(
       .wo-ref { width: 9rem; }
       .part-no { width: 8rem; }
       .op-name { width: 11rem; }
+	  .metadata-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+	  .metadata-grid { grid-template-columns: 1fr; }
+    }
+    @page { size: landscape; margin: 10mm; }
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; padding: 0; }
+      .page { max-width: none; }
+      .report-actions { display: none; }
+      .machine-section { break-inside: auto; box-shadow: none; }
+      .machine-header { break-after: avoid; }
+      .ops-table thead { display: table-header-group; }
+      .ops-table tr { break-inside: avoid; }
     }
   </style>
 </head>
 <body>
+  <div class="report-actions">
+    <button class="print-report" type="button" onclick="window.print()">Print / Save PDF</button>
+  </div>
   <div class="page">
   <header>
     <h1>OTD Risk Report</h1>
     <p class="subtitle">Organization ${orgId} — ${totalOps} flagged operation${totalOps === 1 ? "" : "s"} across ${machines.size} machine${machines.size === 1 ? "" : "s"}</p>
   </header>
+	<section class="run-metadata" aria-label="Agent run details">
+	  <h2>Agent run details</h2>
+	  <div class="metadata-grid">
+	    <div class="metadata-item"><span class="metadata-label">Mode</span><span class="metadata-value">${escapeHtml(metadata.executionMode)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Model</span><span class="metadata-value">${escapeHtml(metadata.model)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Tools used</span><span class="metadata-value">${escapeHtml(tools)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Skills used</span><span class="metadata-value">${escapeHtml(skills)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Narratives</span><span class="metadata-value">${escapeHtml(narrativeSummary)}</span></div>
+	  </div>
+	</section>
   ${sections}
   </div>
 </body>
 </html>`;
 }
 
-export interface HtmlDependencies {
-	queryOpDetails(organizationId: number, opIds: number[]): Promise<OpRow[]>;
-	getRiskFeatures(
-		organizationId: number,
-		scheduledOperationId: number,
-	): Promise<OperationRiskFeatures>;
-}
-
-async function queryOpDetailsDefault(organizationId: number, opIds: number[]): Promise<OpRow[]> {
-	const sql = getDb();
-	return (await sql`
-    SELECT
-      so.id,
-      so.work_order_ref,
-      so.part_no,
-      so.operation_name,
-      so.planned_finish_date,
-      m.name AS machine_name
-    FROM scheduled_operations so
-    LEFT JOIN machines m ON so.assigned_machine_id = m.id
-    WHERE so.id = ANY(${opIds})
-      AND so.organization_id = ${organizationId}
-  `) as unknown as OpRow[];
-}
-
-async function enrichAssessments(
-	organizationId: number,
-	assessments: Array<{
-		scheduledOperationId: number;
-		machineId: number;
-		severity: "watch" | "at risk";
-		explanation: string;
-	}>,
-	dependencies: HtmlDependencies,
-): Promise<EnrichedAssessment[]> {
-	const opIds = assessments.map((a) => a.scheduledOperationId);
-	const rows = await dependencies.queryOpDetails(organizationId, opIds);
-
-	const rowMap = new Map(rows.map((r) => [r.id, r]));
-
-	return Promise.all(
-		assessments.map(async (assessment) => {
-			const row = rowMap.get(assessment.scheduledOperationId);
-			if (!row) {
-				throw new Error(
-					`Scheduled operation ${assessment.scheduledOperationId} not found in organization ${organizationId}`,
-				);
-			}
-
-			let projectedFinishDate: string | null = null;
-			try {
-				const features = await dependencies.getRiskFeatures(
-					organizationId,
-					assessment.scheduledOperationId,
-				);
-				projectedFinishDate = features.projectedFinishDate;
-			} catch {
-				projectedFinishDate = null;
-			}
-
-			return {
-				scheduledOperationId: assessment.scheduledOperationId,
-				machineId: assessment.machineId,
-				machineName: row.machine_name,
-				severity: assessment.severity,
-				explanation: assessment.explanation,
-				workOrderRef: row.work_order_ref,
-				partNo: row.part_no,
-				operationName: row.operation_name,
-				plannedFinishDate: new Date(row.planned_finish_date).toISOString(),
-				projectedFinishDate,
-			};
-		}),
-	);
-}
-
 export async function generateRiskHtml(
 	organizationId: number,
-	assessments: Array<{
-		scheduledOperationId: number;
-		machineId: number;
-		severity: "watch" | "at risk";
-		explanation: string;
-	}>,
-	dependencies: HtmlDependencies,
+	rows: OtdRiskReportRow[],
 	outputPath: string,
+	metadata: OtdRiskRunMetadata = defaultRunMetadata,
 ): Promise<{
 	outputPath: string;
 	operationsWritten: number;
 	machinesWritten: number;
 }> {
-	if (assessments.length === 0) {
-		const html = renderHtml(organizationId, new Map());
-		await Bun.file(outputPath).write(html);
+	if (rows.length === 0) {
+		const html = renderHtml(organizationId, new Map(), metadata);
+		await mkdir(dirname(outputPath), { recursive: true });
+		await writeFile(outputPath, html, "utf8");
 		return { outputPath, operationsWritten: 0, machinesWritten: 0 };
 	}
 
-	const enriched = await enrichAssessments(organizationId, assessments, dependencies);
-
-	const byMachine = new Map<number, { name: string; ops: EnrichedAssessment[] }>();
-	for (const op of enriched) {
+	const byMachine = new Map<number, { name: string; ops: OtdRiskReportRow[] }>();
+	for (const op of rows) {
 		const existing = byMachine.get(op.machineId);
 		if (existing) {
 			existing.ops.push(op);
@@ -287,12 +259,13 @@ export async function generateRiskHtml(
 		}
 	}
 
-	const html = renderHtml(organizationId, byMachine);
-	await Bun.file(outputPath).write(html);
+	const html = renderHtml(organizationId, byMachine, metadata);
+	await mkdir(dirname(outputPath), { recursive: true });
+	await writeFile(outputPath, html, "utf8");
 
 	return {
 		outputPath,
-		operationsWritten: enriched.length,
+		operationsWritten: rows.length,
 		machinesWritten: byMachine.size,
 	};
 }
@@ -300,18 +273,41 @@ export async function generateRiskHtml(
 export const generateOtdRiskHtml = defineTool({
 	name: "generateOtdRiskHtml",
 	description:
-		"Generates a static HTML page showing at-risk operations grouped by machine. Takes the structured output from the OTD risk agent and writes a styled HTML file.",
+		"Renders precomputed OTD risk report rows as static HTML. It does not query the database or recompute risk features.",
 	input: v.object({
-		organizationId: v.number(),
-		assessments: v.array(
+		organizationId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+		rows: v.array(
 			v.object({
 				scheduledOperationId: v.number(),
 				machineId: v.number(),
+				machineName: v.string(),
 				severity: v.union([v.literal("watch"), v.literal("at risk")]),
 				explanation: v.string(),
+				workOrderRef: v.string(),
+				partNo: v.string(),
+				operationName: v.string(),
+				plannedFinishDate: v.string(),
+				projectedFinishDate: v.nullable(v.string()),
 			}),
 		),
 		outputPath: v.optional(v.pipe(v.string(), v.minLength(1)), "output/otd-risk.html"),
+		metadata: v.optional(
+			v.object({
+				executionMode: v.union([
+					v.literal("llm"),
+					v.literal("deterministic"),
+					v.literal("fallback"),
+				]),
+				model: v.string(),
+				toolsUsed: v.array(v.string()),
+				skillsUsed: v.array(v.string()),
+				narrativeSource: v.optional(
+					v.union([v.literal("llm with validated fallback"), v.literal("deterministic")]),
+				),
+				llmNarratives: v.optional(v.number()),
+				fallbackNarratives: v.optional(v.number()),
+			}),
+		),
 	}),
 	output: v.object({
 		outputPath: v.string(),
@@ -319,20 +315,6 @@ export const generateOtdRiskHtml = defineTool({
 		machinesWritten: v.number(),
 	}),
 	async run({ input }) {
-		const { organizationId, assessments, outputPath } = input;
-
-		return generateRiskHtml(
-			organizationId,
-			assessments,
-			{
-				queryOpDetails: queryOpDetailsDefault,
-				getRiskFeatures: (orgId, opId) =>
-					orchestrateOperationRiskFeatures({
-						organizationId: orgId,
-						scheduledOperationId: opId,
-					}),
-			},
-			outputPath,
-		);
+		return generateRiskHtml(input.organizationId, input.rows, input.outputPath, input.metadata);
 	},
 });

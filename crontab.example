@@ -3,6 +3,10 @@
 
 0 * * * * /path/to/ultron/scripts/run-hello.sh >> /var/log/ultron-hello.log 2>&1
 
+# Generate the OTD report every hour. Configure OTD_ENV and
+# OTD_ORGANIZATION_ID in the project .env file first.
+0 * * * * /path/to/ultron/scripts/run-otd-risk.sh >> /var/log/ultron-otd-risk.log 2>&1
+
 # For systemd, create a timer:
 #   systemctl --user enable ultron-hello.timer
 #   systemctl --user start ultron-hello.timer

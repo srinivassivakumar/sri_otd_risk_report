@@ -6,7 +6,7 @@ import { getRemainingCapacity } from "./getRemainingCapacity.js";
 import { getUpcomingUnavailability } from "./getUpcomingUnavailability.js";
 import { getUpstreamChainStatus } from "./getUpstreamChainStatus.js";
 
-interface OpenOperation {
+export interface OpenOperation {
 	id: number;
 	workOrderRef: string;
 	operationNumber: number;
@@ -38,6 +38,17 @@ export interface OperationRiskFeatures {
 	hoursShort: number | null;
 	upstreamBlocked: boolean;
 	upcomingUnavailabilityHours: number;
+}
+
+export interface OperationRiskFeatureError {
+	scheduledOperationId: number;
+	error: string;
+}
+
+export interface OperationRiskFeatureBatch {
+	organizationId: number;
+	features: OperationRiskFeatures[];
+	errors: OperationRiskFeatureError[];
 }
 
 export interface RiskFeatureDependencies {
@@ -167,45 +178,62 @@ const defaultDependencies: RiskFeatureDependencies = {
 	getUpcomingUnavailability: async (input) => getUpcomingUnavailability.run({ input }),
 };
 
-export async function orchestrateOperationRiskFeatures(
-	input: { organizationId: number; scheduledOperationId: number },
+const DEFAULT_BATCH_CONCURRENCY = 6;
+
+async function mapWithConcurrency<T, R>(
+	items: readonly T[],
+	concurrency: number,
+	mapper: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+	if (items.length === 0) return [];
+
+	const results = new Array<R>(items.length);
+	let nextIndex = 0;
+	const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+	async function worker(): Promise<void> {
+		while (nextIndex < items.length) {
+			const index = nextIndex;
+			nextIndex += 1;
+			const item = items[index];
+			if (item === undefined) continue;
+			results[index] = await mapper(item, index);
+		}
+	}
+
+	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+	return results;
+}
+
+export async function computeFeaturesForOpenOperation(
+	organizationId: number,
+	operation: OpenOperation,
 	dependencies: RiskFeatureDependencies = defaultDependencies,
 	now = new Date(),
 ): Promise<OperationRiskFeatures> {
-	const { operations } = await dependencies.getOpenOperations({
-		organizationId: input.organizationId,
-	});
-	const operation = operations.find((candidate) => candidate.id === input.scheduledOperationId);
-
-	if (!operation) {
-		throw new Error(
-			`Scheduled operation ${input.scheduledOperationId} is not open for organization ${input.organizationId}`,
-		);
-	}
-
 	if (operation.assignedMachineId === null) {
-		throw new Error(`Scheduled operation ${input.scheduledOperationId} has no assigned machine`);
+		throw new Error(`Scheduled operation ${operation.id} has no assigned machine`);
 	}
 
 	const nowIso = now.toISOString();
 	const [progress, capacity, upstream, unavailability] = await Promise.all([
 		dependencies.getOperationProgress({
-			organizationId: input.organizationId,
-			scheduledOperationId: input.scheduledOperationId,
+			organizationId,
+			scheduledOperationId: operation.id,
 		}),
 		dependencies.getRemainingCapacity({
-			organizationId: input.organizationId,
+			organizationId,
 			machineId: operation.assignedMachineId,
 			fromTime: nowIso,
 			toTime: operation.plannedFinishDate,
 		}),
 		dependencies.getUpstreamChainStatus({
-			organizationId: input.organizationId,
+			organizationId,
 			workOrderRef: operation.workOrderRef,
 			operationNumber: operation.operationNumber,
 		}),
 		dependencies.getUpcomingUnavailability({
-			organizationId: input.organizationId,
+			organizationId,
 			machineId: operation.assignedMachineId,
 			windowEnd: operation.plannedFinishDate,
 		}),
@@ -225,6 +253,104 @@ export async function orchestrateOperationRiskFeatures(
 		unavailabilityRecords: unavailability.records,
 		now,
 	});
+}
+
+export async function computeRiskFeaturesForOpenOperations(
+	input: { organizationId: number; operations: OpenOperation[] },
+	dependencies: RiskFeatureDependencies = defaultDependencies,
+	now = new Date(),
+	concurrency = DEFAULT_BATCH_CONCURRENCY,
+): Promise<OperationRiskFeatureBatch> {
+	const settled = await mapWithConcurrency(
+		input.operations,
+		concurrency,
+		async (
+			operation,
+		): Promise<{ feature: OperationRiskFeatures } | { error: OperationRiskFeatureError }> => {
+			try {
+				return {
+					feature: await computeFeaturesForOpenOperation(
+						input.organizationId,
+						operation,
+						dependencies,
+						now,
+					),
+				};
+			} catch (error) {
+				return {
+					error: {
+						scheduledOperationId: operation.id,
+						error: error instanceof Error ? error.message : String(error),
+					},
+				};
+			}
+		},
+	);
+
+	const features: OperationRiskFeatures[] = [];
+	const errors: OperationRiskFeatureError[] = [];
+	for (const entry of settled) {
+		if ("feature" in entry) features.push(entry.feature);
+		else errors.push(entry.error);
+	}
+
+	return { organizationId: input.organizationId, features, errors };
+}
+
+export async function orchestrateOperationsRiskFeatures(
+	input: { organizationId: number; scheduledOperationIds: number[] },
+	dependencies: RiskFeatureDependencies = defaultDependencies,
+	now = new Date(),
+	concurrency = DEFAULT_BATCH_CONCURRENCY,
+): Promise<OperationRiskFeatureBatch> {
+	const { operations } = await dependencies.getOpenOperations({
+		organizationId: input.organizationId,
+	});
+	const operationsById = new Map(operations.map((operation) => [operation.id, operation]));
+	const selectedOperations: OpenOperation[] = [];
+	const selectionErrors: OperationRiskFeatureError[] = [];
+
+	for (const scheduledOperationId of input.scheduledOperationIds) {
+		const operation = operationsById.get(scheduledOperationId);
+		if (operation) selectedOperations.push(operation);
+		else {
+			selectionErrors.push({
+				scheduledOperationId,
+				error: `Scheduled operation ${scheduledOperationId} is not open for organization ${input.organizationId}`,
+			});
+		}
+	}
+
+	const computed = await computeRiskFeaturesForOpenOperations(
+		{ organizationId: input.organizationId, operations: selectedOperations },
+		dependencies,
+		now,
+		concurrency,
+	);
+
+	return {
+		...computed,
+		errors: [...selectionErrors, ...computed.errors],
+	};
+}
+
+export async function orchestrateOperationRiskFeatures(
+	input: { organizationId: number; scheduledOperationId: number },
+	dependencies: RiskFeatureDependencies = defaultDependencies,
+	now = new Date(),
+): Promise<OperationRiskFeatures> {
+	const result = await orchestrateOperationsRiskFeatures(
+		{
+			organizationId: input.organizationId,
+			scheduledOperationIds: [input.scheduledOperationId],
+		},
+		dependencies,
+		now,
+		1,
+	);
+	const feature = result.features[0];
+	if (feature) return feature;
+	throw new Error(result.errors[0]?.error ?? "Operation risk feature computation failed");
 }
 
 export const computeOperationRiskFeatures = defineTool({
@@ -248,5 +374,40 @@ export const computeOperationRiskFeatures = defineTool({
 	}),
 	async run({ input }) {
 		return orchestrateOperationRiskFeatures(input);
+	},
+});
+
+export const computeOperationsRiskFeatures = defineTool({
+	name: "computeOperationsRiskFeatures",
+	description:
+		"Collects deterministic delivery-risk features for multiple open scheduled operations in one organization. Loads open operations once, uses bounded concurrency, preserves successful result ordering, and returns per-operation errors in-band.",
+	input: v.object({
+		organizationId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+		scheduledOperationIds: v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	}),
+	output: v.object({
+		organizationId: v.number(),
+		features: v.array(
+			v.object({
+				scheduledOperationId: v.number(),
+				notStarted: v.boolean(),
+				cycleTimeSource: v.union([v.literal("observed"), v.literal("estimated")]),
+				requiredRate: v.nullable(v.number()),
+				actualRate: v.nullable(v.number()),
+				projectedFinishDate: v.nullable(v.string()),
+				hoursShort: v.nullable(v.number()),
+				upstreamBlocked: v.boolean(),
+				upcomingUnavailabilityHours: v.number(),
+			}),
+		),
+		errors: v.array(
+			v.object({
+				scheduledOperationId: v.number(),
+				error: v.string(),
+			}),
+		),
+	}),
+	async run({ input }) {
+		return orchestrateOperationsRiskFeatures(input);
 	},
 });

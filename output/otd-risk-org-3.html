@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OTD Risk Report — Org 3</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a1a2e; background: #f4f6f8; padding: 1.5rem; }
+    .page { max-width: 1400px; margin: 0 auto; }
+    .report-actions { display: flex; justify-content: flex-end; margin: 0 auto 1rem; max-width: 1400px; }
+    .print-report { background: #155eef; border: 1px solid #155eef; border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-weight: 700; padding: 0.65rem 1rem; }
+    .print-report:hover { background: #004eeb; }
+    header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #d8dde6; }
+    h1 { font-size: 1.5rem; line-height: 1.2; color: #0f172a; }
+    .subtitle { color: #5b6472; margin-top: 0.4rem; line-height: 1.4; }
+	.run-metadata { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; margin-bottom: 1rem; padding: 1rem 1.25rem; }
+	.run-metadata h2 { color: #0f172a; font-size: 1rem; margin-bottom: 0.75rem; }
+	.metadata-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+	.metadata-item { min-width: 0; }
+	.metadata-label { color: #667085; display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 0.2rem; text-transform: uppercase; }
+	.metadata-value { color: #1d2939; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+    .machine-section { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1rem; overflow: hidden; }
+    .machine-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid #edf1f5; }
+    .machine-name { font-size: 1.1rem; line-height: 1.2; color: #0f172a; }
+    .operation-count { font-size: 0.875rem; color: #667085; margin-top: 0.25rem; }
+    .machine-count { flex: 0 0 auto; min-width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #0f172a; color: #fff; font-size: 0.95rem; font-weight: 700; padding: 0 0.75rem; }
+    .ops-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.875rem; }
+    .ops-table th { text-align: left; padding: 0.65rem 0.75rem; background: #f8fafc; border-bottom: 1px solid #d8dde6; font-weight: 600; color: #475467; vertical-align: top; }
+    .ops-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid #edf1f5; vertical-align: top; overflow-wrap: anywhere; }
+    .ops-table tr:last-child td { border-bottom: none; }
+    .severity-column { width: 7.5rem; }
+    .severity-cell { width: 7.5rem; }
+    .wo-ref { width: 10rem; }
+    .part-no { width: 9rem; }
+    .op-name { width: 13rem; }
+    .planned-finish, .projected-finish { width: 8.5rem; white-space: nowrap; }
+    .explanation { width: auto; }
+    .severity-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 5.5rem; padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+    .severity-at-risk { background: #fee4e2; color: #b42318; }
+    .severity-watch { background: #fef0c7; color: #b54708; }
+    .row-at-risk { background: #fff8f7; }
+    .row-at-risk td:first-child { border-left: 3px solid #d92d20; }
+    .row-watch { background: #fffcf2; }
+    .row-watch td:first-child { border-left: 3px solid #dc6803; }
+    .row-at-risk:hover, .row-watch:hover { background: #f8fafc; }
+    @media (max-width: 1100px) {
+      body { padding: 1rem; }
+      .machine-header { padding: 0.9rem 1rem 0.7rem; }
+      .ops-table th, .ops-table td { padding-left: 0.6rem; padding-right: 0.6rem; }
+      .severity-column, .severity-cell { width: 6.75rem; }
+      .wo-ref { width: 9rem; }
+      .part-no { width: 8rem; }
+      .op-name { width: 11rem; }
+	  .metadata-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+	  .metadata-grid { grid-template-columns: 1fr; }
+    }
+    @page { size: landscape; margin: 10mm; }
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; padding: 0; }
+      .page { max-width: none; }
+      .report-actions { display: none; }
+      .machine-section { break-inside: auto; box-shadow: none; }
+      .machine-header { break-after: avoid; }
+      .ops-table thead { display: table-header-group; }
+      .ops-table tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="report-actions">
+    <button class="print-report" type="button" onclick="window.print()">Print / Save PDF</button>
+  </div>
+  <div class="page">
+  <header>
+    <h1>OTD Risk Report</h1>
+    <p class="subtitle">Organization 3 — 63 flagged operations across 12 machines</p>
+  </header>
+	<section class="run-metadata" aria-label="Agent run details">
+	  <h2>Agent run details</h2>
+	  <div class="metadata-grid">
+	    <div class="metadata-item"><span class="metadata-label">Mode</span><span class="metadata-value">llm</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Model</span><span class="metadata-value">openrouter/deepseek/deepseek-v4-pro</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Tools used</span><span class="metadata-value">prepareOtdRiskReport, generateOtdRiskHtml</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Skills used</span><span class="metadata-value">otd-risk-assessment, otd-risk-narrative</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Narratives</span><span class="metadata-value">58 LLM-authored, 5 fallback</span></div>
+	  </div>
+	</section>
+  
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">CNCT-02</h2>
+          <p class="operation-count">4 flagged operations</p>
+        </div>
+        <span class="machine-count">4</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045926</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">15 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is upstream blocked. It also has a shortfall of 12.47 hours.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045927</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">16 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start date and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045928</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">18 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start and is upstream blocked, both independently decisive at-risk flags. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045929</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-20</h2>
+          <p class="operation-count">2 flagged operations</p>
+        </div>
+        <span class="machine-count">2</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047813</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">17 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency and is 9 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047845</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">26 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is 95 hours short of its scheduled cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-14</h2>
+          <p class="operation-count">5 flagged operations</p>
+        </div>
+        <span class="machine-count">5</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047837</td>
+          <td class="part-no">DHSPH20070302-MC2</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">17 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047838</td>
+          <td class="part-no">DHSPH20070302-MC2</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">18 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047911</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is 15 hours short of its scheduled completion. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-watch" data-severity="watch">
+          <td class="severity-cell">
+            <span class="severity-badge severity-watch">Watch</span>
+          </td>
+          <td class="wo-ref">20048104</td>
+          <td class="part-no">DH756-0275-430-3MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">17 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is 1.5 hours behind schedule. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-watch" data-severity="watch">
+          <td class="severity-cell">
+            <span class="severity-badge severity-watch">Watch</span>
+          </td>
+          <td class="wo-ref">20047910</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">20 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is 1 hour short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-25</h2>
+          <p class="operation-count">8 flagged operations</p>
+        </div>
+        <span class="machine-count">8</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047796</td>
+          <td class="part-no">EH111A1308U16-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">17 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047799</td>
+          <td class="part-no">EH111A1308U16-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047845</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it is blocked upstream and has not started after its planned start. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047845</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047813</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">22 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start and is currently blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047812</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">22 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">This operation is at risk because it has not started after its planned start and is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047845</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">22 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start and is blocked by an upstream dependency. Both conditions independently place it at risk. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047792</td>
+          <td class="part-no">EH111A1308U16-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">15 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is 30 hours short of its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-23</h2>
+          <p class="operation-count">8 flagged operations</p>
+        </div>
+        <span class="machine-count">8</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047812</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">This operation is at risk because it has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047813</td>
+          <td class="part-no">DH56276437-003-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048204</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">25 Jul 2026</td>
+          <td class="projected-finish">5 Aug 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It has a shortfall of 223.15 hours against its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048207</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">30 Jul 2026</td>
+          <td class="projected-finish">5 Aug 2026</td>
+          <td class="explanation">The operation is upstream blocked, which is independently decisive for the at-risk classification. It also has a shortfall of 97.15 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048204</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">24 Jul 2026</td>
+          <td class="projected-finish">26 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It also has a shortfall of 8.82 hours against its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048204</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">26 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048207</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">29 Jul 2026</td>
+          <td class="projected-finish">26 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048207</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">31 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-22</h2>
+          <p class="operation-count">10 flagged operations</p>
+        </div>
+        <span class="machine-count">10</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047898</td>
+          <td class="part-no">DH70722942-1-M</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">19 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start, placing it at risk. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048208</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">4 Aug 2026</td>
+          <td class="projected-finish">8 Aug 2026</td>
+          <td class="explanation">The operation is at risk because its upstream chain is blocked. Its current pace also projects a 41.99-hour shortfall.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048203</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">4 Aug 2026</td>
+          <td class="projected-finish">8 Aug 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. The operation also has a shortfall of 41.99 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048203</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">3 Aug 2026</td>
+          <td class="projected-finish">27 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048209</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">3 Aug 2026</td>
+          <td class="projected-finish">26 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048208</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">3 Aug 2026</td>
+          <td class="projected-finish">27 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048209</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">4 Aug 2026</td>
+          <td class="projected-finish">6 Aug 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048208</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">5 Aug 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048209</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">5 Aug 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048203</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">5 Aug 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-17</h2>
+          <p class="operation-count">1 flagged operation</p>
+        </div>
+        <span class="machine-count">1</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048194</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">22 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-24</h2>
+          <p class="operation-count">13 flagged operations</p>
+        </div>
+        <span class="machine-count">13</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048105</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">23 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048194</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">23 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation is at risk because it has not started after its planned start and is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048194</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">24 Jul 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048106</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">26 Jul 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048195</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">26 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047898</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">27 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048195</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">27 Jul 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047898</td>
+          <td class="part-no">DH70722942-1-M</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">29 Jul 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047801</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">3 Aug 2026</td>
+          <td class="projected-finish">25 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047897</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">4 Aug 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047897</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">6 Aug 2026</td>
+          <td class="projected-finish">25 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047962</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">20 Jul 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is 54.17 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048105</td>
+          <td class="part-no">DH70722942-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">22 Jul 2026</td>
+          <td class="explanation">The operation is projected to finish 2.44 hours late based on its current pace. No other contributing risk factor is present.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-19</h2>
+          <p class="operation-count">2 flagged operations</p>
+        </div>
+        <span class="machine-count">2</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047910</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">24 Jul 2026</td>
+          <td class="projected-finish">25 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It is 2.83 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047911</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">27 Jul 2026</td>
+          <td class="projected-finish">25 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">CNCT-04</h2>
+          <p class="operation-count">2 flagged operations</p>
+        </div>
+        <span class="machine-count">2</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045927</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">27 Jul 2026</td>
+          <td class="projected-finish">—</td>
+          <td class="explanation">The operation has not started after its planned start. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20045926</td>
+          <td class="part-no">EH59000233-001-MC</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is 31.07 hours short of meeting its on-time delivery target.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">VMC-21</h2>
+          <p class="operation-count">6 flagged operations</p>
+        </div>
+        <span class="machine-count">6</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048207</td>
+          <td class="part-no">DH60011430-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">28 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk because its upstream chain is blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048208</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">2 Aug 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048203</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">2 Aug 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20048209</td>
+          <td class="part-no">DH60011429-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">2 Aug 2026</td>
+          <td class="projected-finish">24 Jul 2026</td>
+          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047497</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">21 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is at risk due to a shortfall of 31.08 hours against the remaining available time.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20047848</td>
+          <td class="part-no">DH70722943-1-MC</td>
+          <td class="op-name">MILLING</td>
+          <td class="planned-finish">24 Jul 2026</td>
+          <td class="projected-finish">25 Jul 2026</td>
+          <td class="explanation">At-risk because the operation is short by 5.09 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="machine-section">
+      <div class="machine-header">
+        <div>
+          <h2 class="machine-name">CNCT-05</h2>
+          <p class="operation-count">2 flagged operations</p>
+        </div>
+        <span class="machine-count">2</span>
+      </div>
+      <table class="ops-table">
+        <thead>
+          <tr>
+            <th class="severity-column">Severity</th>
+            <th>Work Order</th>
+            <th>Part No</th>
+            <th>Operation</th>
+            <th>Planned Finish</th>
+            <th>Projected Finish</th>
+            <th>Narrative</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20033788</td>
+          <td class="part-no">63003459-1</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">15 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is 25 hours short of its on-time delivery target. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr>
+        <tr class="row-at-risk" data-severity="at risk">
+          <td class="severity-cell">
+            <span class="severity-badge severity-at-risk">At risk</span>
+          </td>
+          <td class="wo-ref">20033790</td>
+          <td class="part-no">63003459-1</td>
+          <td class="op-name">TURNING</td>
+          <td class="planned-finish">16 Jul 2026</td>
+          <td class="projected-finish">23 Jul 2026</td>
+          <td class="explanation">The operation is 24 hours short of its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
+        </tr></tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>

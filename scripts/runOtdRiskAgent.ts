@@ -1,36 +1,193 @@
 import { parseEnv } from "./parseEnv.js";
 
-const live = parseEnv(await Bun.file(".env").text());
-const environment = process.env.OTD_ENV === "test" ? "test" : "live";
-const selected = parseEnv(await Bun.file(environment === "test" ? ".env.test" : ".env").text());
-const organizationId = process.env.OTD_ORGANIZATION_ID ?? "3";
+export interface OtdRiskAgentOptions {
+	organizationId: number;
+	outputPath: string;
+}
 
-console.log(`[otd-risk] environment=${environment} organizationId=${organizationId}`);
+export type OtdRuntimeEnvironment = "live" | "test";
 
-const child = Bun.spawn(
-	[
+function readOption(args: string[], name: string): string | undefined {
+	const index = args.indexOf(name);
+	if (index === -1) return undefined;
+	const value = args[index + 1];
+	if (!value || value.startsWith("--")) {
+		throw new Error(`${name} requires a value.`);
+	}
+	return value;
+}
+
+export function parseOtdRuntimeEnvironment(
+	args: string[],
+	environment: Record<string, string | undefined>,
+): OtdRuntimeEnvironment {
+	const value = readOption(args, "--environment") ?? environment.OTD_ENV ?? "live";
+	if (value !== "live" && value !== "test") {
+		throw new Error('OTD environment must be either "live" or "test".');
+	}
+	return value;
+}
+
+async function loadRuntimeEnvironment(
+	runtimeEnvironment: OtdRuntimeEnvironment,
+	baseEnvironment: Record<string, string | undefined>,
+): Promise<Record<string, string | undefined>> {
+	if (runtimeEnvironment === "live") {
+		return { ...baseEnvironment, OTD_ENV: runtimeEnvironment };
+	}
+
+	const testEnvironment = parseEnv(await Bun.file(`${import.meta.dir}/../.env.test`).text());
+	const testOpenRouterKey = testEnvironment.OPENROUTER_API_KEY;
+	return {
+		...baseEnvironment,
+		...testEnvironment,
+		OTD_ENV: runtimeEnvironment,
+		OPENROUTER_API_KEY:
+			testOpenRouterKey && testOpenRouterKey !== "test"
+				? testOpenRouterKey
+				: baseEnvironment.OPENROUTER_API_KEY,
+		OPENROUTER_MODEL: testEnvironment.OPENROUTER_MODEL ?? baseEnvironment.OPENROUTER_MODEL,
+	};
+}
+
+export function parseOtdRiskAgentOptions(
+	args: string[],
+	environment: Record<string, string | undefined>,
+): OtdRiskAgentOptions {
+	const organizationIdText =
+		readOption(args, "--organization-id") ?? environment.OTD_ORGANIZATION_ID;
+	const organizationId = Number(organizationIdText);
+	if (!Number.isInteger(organizationId) || organizationId < 1) {
+		throw new Error(
+			"Provide a positive organization ID with --organization-id or OTD_ORGANIZATION_ID.",
+		);
+	}
+
+	return {
+		organizationId,
+		outputPath:
+			readOption(args, "--output") ??
+			environment.OTD_OUTPUT_PATH ??
+			`output/otd-risk-org-${organizationId}.html`,
+	};
+}
+
+export function validateStandaloneEnvironment(
+	environment: Record<string, string | undefined>,
+	requireOpenRouter = false,
+): void {
+	const required = ["PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE", "OPENROUTER_API_KEY"];
+	if (!requireOpenRouter) required.pop();
+	const missing = required.filter((name) => !environment[name]?.trim());
+	if (missing.length > 0) {
+		throw new Error(
+			`Missing required environment variables: ${missing.join(", ")}. Copy .env.example to .env and configure it.`,
+		);
+	}
+}
+
+export function buildFlueCommand(options: OtdRiskAgentOptions): string[] {
+	return [
 		"node",
 		"node_modules/.bin/flue",
 		"run",
-		"otdRiskAgent",
+		"otdRiskReportAgent",
 		"--target",
 		"node",
 		"--input",
-		JSON.stringify({
-			message: `Assess all open operations for organizationId ${organizationId}. Return the JSON array and call generateOtdRiskHtml.`,
-		}),
-	],
-	{
+		JSON.stringify(options),
+	];
+}
+
+async function runDeterministicReport(
+	options: OtdRiskAgentOptions,
+	mode: "deterministic" | "fallback" = "deterministic",
+	configuredModel?: string,
+): Promise<number> {
+	const [{ generateOrganizationRiskReport }, { getDb }] = await Promise.all([
+		import("../tools/generateOtdRiskReport.js"),
+		import("../db/client.js"),
+	]);
+	try {
+		const result = await generateOrganizationRiskReport({
+			...options,
+			metadata: {
+				executionMode: mode,
+				model:
+					mode === "fallback" && configuredModel
+						? `${configuredModel} (LLM failed; deterministic fallback used)`
+						: "Not used (deterministic mode)",
+				toolsUsed: ["generateOtdRiskReport"],
+				skillsUsed: [],
+			},
+		});
+		console.log(
+			[
+				"OTD risk report complete.",
+				`HTML: ${result.outputPath}`,
+				`Open: ${result.openOperations}; flagged: ${result.flaggedOperations}; at risk: ${result.atRisk}; watch: ${result.watch}; failed: ${result.failedOperations}`,
+			].join("\n"),
+		);
+		return 0;
+	} finally {
+		await getDb().end({ timeout: 5 });
+	}
+}
+
+export async function runOtdRiskAgent(
+	args = process.argv.slice(2),
+	environment: Record<string, string | undefined> = process.env,
+): Promise<number> {
+	const runtimeEnvironment = parseOtdRuntimeEnvironment(args, environment);
+	const selectedEnvironment = await loadRuntimeEnvironment(runtimeEnvironment, environment);
+	const effectiveEnvironment = {
+		...selectedEnvironment,
+		OPENROUTER_MODEL: selectedEnvironment.OPENROUTER_MODEL ?? "openrouter/openai/gpt-oss-20b:free",
+	};
+	for (const [name, value] of Object.entries(effectiveEnvironment)) {
+		if (value !== undefined) process.env[name] = value;
+	}
+	const options = parseOtdRiskAgentOptions(args, effectiveEnvironment);
+	const withLlm = args.includes("--with-llm");
+	validateStandaloneEnvironment(effectiveEnvironment, withLlm);
+
+	console.log(
+		`Starting OTD risk agent for organization ${options.organizationId}; environment: ${runtimeEnvironment}; report: ${options.outputPath}`,
+	);
+	console.log(
+		withLlm
+			? `OpenRouter model/router: ${effectiveEnvironment.OPENROUTER_MODEL}`
+			: "OpenRouter model/router: none (deterministic direct mode)",
+	);
+	if (!withLlm) {
+		return runDeterministicReport(options);
+	}
+
+	const child = Bun.spawn(buildFlueCommand(options), {
 		cwd: `${import.meta.dir}/..`,
-		env: {
-			...process.env,
-			...selected,
-			OPENROUTER_API_KEY: selected.OPENROUTER_API_KEY ?? live.OPENROUTER_API_KEY ?? "",
-			OPENROUTER_MODEL: selected.OPENROUTER_MODEL ?? live.OPENROUTER_MODEL ?? "",
-		},
+		env: effectiveEnvironment,
 		stdout: "inherit",
 		stderr: "inherit",
-	},
-);
+	});
 
-process.exit(await child.exited);
+	const exitCode = await child.exited;
+	if (exitCode !== 0 && !args.includes("--strict-llm")) {
+		console.warn(
+			"OpenRouter workflow failed. Falling back to the deterministic report pipeline so HTML generation can complete.",
+		);
+		console.warn(
+			"LLM skills used: none (provider unavailable). Policy implementations used: otd-risk-assessment, otd-risk-narrative.",
+		);
+		return runDeterministicReport(options, "fallback", effectiveEnvironment.OPENROUTER_MODEL);
+	}
+	if (exitCode === 0) {
+		console.log(`HTML report: ${options.outputPath}`);
+		console.log(`View it with: bun run serve:otd-risk --organization-id ${options.organizationId}`);
+		console.log("The temporary Flue server URL is an internal API, not the HTML report.");
+	}
+	return exitCode;
+}
+
+if (import.meta.main) {
+	process.exit(await runOtdRiskAgent());
+}

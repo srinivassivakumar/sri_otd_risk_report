@@ -1,43 +1,42 @@
-import { defineAgent, type AgentRuntimeConfig, type SandboxFactory } from "@flue/runtime";
+import { type AgentRuntimeConfig, defineAgent, observe, type SandboxFactory } from "@flue/runtime";
 import { local } from "@flue/runtime/node";
-import * as v from "valibot";
+import { env } from "../env.js";
 import otdRiskAssessment from "../skills/otd-risk-assessment/SKILL.md" with { type: "skill" };
 import otdRiskNarrative from "../skills/otd-risk-narrative/SKILL.md" with { type: "skill" };
-import { computeOperationRiskFeatures } from "../tools/computeOperationRiskFeatures.js";
-import { generateOtdRiskHtml } from "../tools/generateOtdRiskHtml.js";
-import { getOpenOperations } from "../tools/getOpenOperations.js";
-import { env } from "../env.js";
+import { generateOtdRiskReport } from "../tools/generateOtdRiskReport.js";
 
-export const otdRiskAgentOutputSchema = v.array(
-	v.object({
-		scheduledOperationId: v.pipe(v.number(), v.integer(), v.minValue(1)),
-		machineId: v.pipe(v.number(), v.integer(), v.minValue(1)),
-		severity: v.union([v.literal("watch"), v.literal("at risk")]),
-		explanation: v.pipe(v.string(), v.minLength(1)),
-	}),
-);
-
-export function parseOtdRiskAgentOutput(
-	output: unknown,
-): v.InferOutput<typeof otdRiskAgentOutputSchema> {
-	return v.parse(otdRiskAgentOutputSchema, output);
-}
+observe((event) => {
+	if (event.type === "tool_start") {
+		if (
+			event.toolName === "activate_skill" &&
+			typeof event.args === "object" &&
+			event.args !== null &&
+			"name" in event.args &&
+			typeof event.args.name === "string"
+		) {
+			console.log(`Skill used: ${event.args.name}`);
+		} else {
+			console.log(`Tool used: ${event.toolName}`);
+		}
+	}
+	if (event.type === "turn" && event.response.responseModel) {
+		console.log(`OpenRouter actual model: ${event.response.responseModel}`);
+	}
+});
 
 export function createOtdRiskAgentConfig(sandbox: SandboxFactory): AgentRuntimeConfig {
 	return {
 		model: env.OPENROUTER_MODEL,
 		instructions: [
-			"Assess every open operation for the requested organization using the provided tools and skills.",
-			"Read organizationId from structured input when provided; otherwise parse a clearly stated positive integer from phrases like organizationId: 7, organization 7, or org 7. If no organizationId is provided, ask for it.",
-			"Call getOpenOperations for the organization. If it returns no operations, return [].",
-			"Call computeOperationRiskFeatures once with the same organizationId and all returned operation IDs as scheduledOperationIds. Prefer this single batched call over one call per operation.",
-			"After computeOperationRiskFeatures returns, do not return raw feature objects. Review any in-band errors, continue with successful feature objects, and do not invent risk results for failed operations.",
-			"Classify each feature object with the otd-risk-assessment skill, then write explanations for flagged operations with the otd-risk-narrative skill.",
-			"Omit on track operations, then order the remaining watch and at risk operations using the ranking basis from the assessment skill.",
-			"After producing the assessments, call generateOtdRiskHtml with the organizationId and assessments array to write the static HTML report.",
-			"Return only a JSON array of { scheduledOperationId, machineId, severity, explanation }, using assignedMachineId as machineId. Return [] when every operation is on track. Do not include Markdown or commentary.",
+			"You are the OTD risk reporting agent.",
+			"Read organizationId and outputPath from the user message.",
+			"First invoke the otd-risk-assessment skill to load and follow the classification policy.",
+			"Then invoke the otd-risk-narrative skill to load and follow the explanation policy.",
+			"After both skills complete, call generateOtdRiskReport exactly once with the requested organizationId and outputPath.",
+			"The tool performs the optimized batch computation and HTML generation, so do not reload operations, recompute features, reclassify results, or rewrite explanations.",
+			"Return the tool summary and HTML path, and state the tool and both skills used.",
 		].join(" "),
-		tools: [getOpenOperations, computeOperationRiskFeatures, generateOtdRiskHtml],
+		tools: [generateOtdRiskReport],
 		skills: [otdRiskAssessment, otdRiskNarrative],
 		sandbox,
 	};
