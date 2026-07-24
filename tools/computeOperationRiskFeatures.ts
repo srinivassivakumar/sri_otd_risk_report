@@ -2,6 +2,7 @@ import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
 import { getOpenOperations } from "./getOpenOperations.js";
 import { getOperationProgress } from "./getOperationProgress.js";
+import type { CapacityCalendarEvidence } from "./getRemainingCapacity.js";
 import { getRemainingCapacity } from "./getRemainingCapacity.js";
 import { getUpcomingUnavailability } from "./getUpcomingUnavailability.js";
 import { getUpstreamChainStatus } from "./getUpstreamChainStatus.js";
@@ -14,13 +15,22 @@ export interface OpenOperation {
 	plannedStartDate: string;
 	plannedFinishDate: string;
 	estimatedCycleTimeMinutes: number;
+	estimatedSetupTimeMinutes?: number;
 	assignedMachineId: number | null;
 }
 
 interface OperationProgress {
 	quantityProduced: number;
+	actualDowntimeMinutes?: number;
 	actualStartTime: string | null;
 	avgCycleTimeSeconds: number | null;
+	setupDurationMinutes?: number;
+	productionDurationMinutes?: number;
+	reworkDurationMinutes?: number;
+	spindleTimeMinutes?: number;
+	cuttingTimeMinutes?: number;
+	activeRunIds?: number[];
+	dataQualityIssues?: string[];
 }
 
 interface UnavailabilityRecord {
@@ -30,10 +40,28 @@ interface UnavailabilityRecord {
 
 export interface OperationRiskFeatures {
 	scheduledOperationId: number;
+	targetQuantity?: number;
+	quantityProduced?: number;
+	remainingQuantity?: number;
+	actualStartTime?: string | null;
+	actualDowntimeMinutes?: number;
+	setupDurationMinutes?: number;
+	productionDurationMinutes?: number;
+	reworkDurationMinutes?: number;
+	spindleTimeMinutes?: number;
+	cuttingTimeMinutes?: number;
+	activeRunIds?: number[];
+	dataQualityIssues?: string[];
 	notStarted: boolean;
 	cycleTimeSource: "observed" | "estimated";
 	requiredRate: number | null;
 	actualRate: number | null;
+	requiredCycleTimeMinutes?: number | null;
+	currentCycleTimeMinutes?: number | null;
+	paceGapPercent?: number | null;
+	remainingAvailableHours?: number;
+	capacityCalendarEvidence?: CapacityCalendarEvidence;
+	setupOverrunHours?: number | null;
 	projectedFinishDate: string | null;
 	hoursShort: number | null;
 	upstreamBlocked: boolean;
@@ -62,7 +90,10 @@ export interface RiskFeatureDependencies {
 		machineId: number;
 		fromTime: string;
 		toTime: string;
-	}): Promise<{ remainingAvailableHours: number }>;
+	}): Promise<{
+		remainingAvailableHours: number;
+		calendarEvidence?: CapacityCalendarEvidence;
+	}>;
 	getUpstreamChainStatus(input: {
 		organizationId: number;
 		workOrderRef: string;
@@ -81,10 +112,20 @@ interface CalculationInput {
 	plannedStartDate: string;
 	plannedFinishDate: string;
 	estimatedCycleTimeMinutes: number;
+	estimatedSetupTimeMinutes?: number;
 	quantityProduced: number;
 	actualStartTime: string | null;
 	avgCycleTimeSeconds: number | null;
+	actualDowntimeMinutes?: number;
+	setupDurationMinutes?: number;
+	productionDurationMinutes?: number;
+	reworkDurationMinutes?: number;
+	spindleTimeMinutes?: number;
+	cuttingTimeMinutes?: number;
+	activeRunIds?: number[];
+	dataQualityIssues?: string[];
 	remainingAvailableHours: number;
+	capacityCalendarEvidence?: CapacityCalendarEvidence;
 	upstreamBlocked: boolean;
 	unavailabilityRecords: UnavailabilityRecord[];
 	now: Date;
@@ -129,6 +170,9 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 
 	let requiredRate: number | null = null;
 	let actualRate: number | null = null;
+	let requiredCycleTimeMinutes: number | null = null;
+	let currentCycleTimeMinutes: number | null = null;
+	let paceGapPercent: number | null = null;
 	let projectedFinishDate: string | null = null;
 	let hoursShort: number | null = null;
 
@@ -137,6 +181,7 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 			requiredRate = 0;
 		} else if (input.remainingAvailableHours > 0) {
 			requiredRate = roundToTwoDecimals(remainingQuantity / input.remainingAvailableHours);
+			requiredCycleTimeMinutes = requiredRate > 0 ? roundToTwoDecimals(60 / requiredRate) : null;
 		}
 
 		if (cycleTimeSeconds > 0) {
@@ -144,6 +189,12 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 			const remainingProductionHours = remainingQuantity / unroundedActualRate;
 
 			actualRate = roundToTwoDecimals(unroundedActualRate);
+			currentCycleTimeMinutes = roundToTwoDecimals(cycleTimeSeconds / 60);
+			if (requiredRate !== null && requiredRate > 0) {
+				paceGapPercent = roundToTwoDecimals(
+					Math.max(0, ((requiredRate - unroundedActualRate) / requiredRate) * 100),
+				);
+			}
 			projectedFinishDate = new Date(
 				input.now.getTime() + remainingProductionHours * 3_600_000,
 			).toISOString();
@@ -155,10 +206,33 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 
 	return {
 		scheduledOperationId: input.scheduledOperationId,
+		targetQuantity: input.targetQuantity,
+		quantityProduced: input.quantityProduced,
+		remainingQuantity,
+		actualStartTime: input.actualStartTime,
+		actualDowntimeMinutes: input.actualDowntimeMinutes ?? 0,
+		setupDurationMinutes: input.setupDurationMinutes ?? 0,
+		productionDurationMinutes: input.productionDurationMinutes ?? 0,
+		reworkDurationMinutes: input.reworkDurationMinutes ?? 0,
+		spindleTimeMinutes: input.spindleTimeMinutes ?? 0,
+		cuttingTimeMinutes: input.cuttingTimeMinutes ?? 0,
+		activeRunIds: input.activeRunIds ?? [],
+		dataQualityIssues: input.dataQualityIssues ?? [],
 		notStarted,
 		cycleTimeSource,
 		requiredRate,
 		actualRate,
+		requiredCycleTimeMinutes,
+		currentCycleTimeMinutes,
+		paceGapPercent,
+		remainingAvailableHours: input.remainingAvailableHours,
+		capacityCalendarEvidence: input.capacityCalendarEvidence,
+		setupOverrunHours:
+			input.estimatedSetupTimeMinutes !== undefined
+				? roundToTwoDecimals(
+						Math.max(0, ((input.setupDurationMinutes ?? 0) - input.estimatedSetupTimeMinutes) / 60),
+					)
+				: null,
 		projectedFinishDate,
 		hoursShort,
 		upstreamBlocked: input.upstreamBlocked,
@@ -245,10 +319,20 @@ export async function computeFeaturesForOpenOperation(
 		plannedStartDate: operation.plannedStartDate,
 		plannedFinishDate: operation.plannedFinishDate,
 		estimatedCycleTimeMinutes: operation.estimatedCycleTimeMinutes,
+		estimatedSetupTimeMinutes: operation.estimatedSetupTimeMinutes,
 		quantityProduced: progress.quantityProduced,
 		actualStartTime: progress.actualStartTime,
 		avgCycleTimeSeconds: progress.avgCycleTimeSeconds,
+		actualDowntimeMinutes: progress.actualDowntimeMinutes,
+		setupDurationMinutes: progress.setupDurationMinutes,
+		productionDurationMinutes: progress.productionDurationMinutes,
+		reworkDurationMinutes: progress.reworkDurationMinutes,
+		spindleTimeMinutes: progress.spindleTimeMinutes,
+		cuttingTimeMinutes: progress.cuttingTimeMinutes,
+		activeRunIds: progress.activeRunIds,
+		dataQualityIssues: progress.dataQualityIssues,
 		remainingAvailableHours: capacity.remainingAvailableHours,
+		capacityCalendarEvidence: capacity.calendarEvidence,
 		upstreamBlocked: upstream.isBlocked,
 		unavailabilityRecords: unavailability.records,
 		now,

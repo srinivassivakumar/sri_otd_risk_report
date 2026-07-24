@@ -6,6 +6,7 @@ import {
 	renderHtml,
 	renderMachineSection,
 	renderOperationRow,
+	renderWorkOrderSection,
 } from "./generateOtdRiskHtml.js";
 
 function atRiskOp(overrides: Partial<OtdRiskReportRow> = {}): OtdRiskReportRow {
@@ -69,6 +70,173 @@ test("renderMachineSection sorts at-risk operations before watch", () => {
 	expect(html).toContain("2 flagged operations");
 });
 
+test("renderWorkOrderSection shows the supervisor narrative and operation cards", () => {
+	const html = renderWorkOrderSection(
+		{
+			workOrderRef: "WO-100",
+			partNo: "PART-A",
+			severity: "at risk",
+			riskScore: 91,
+			confidence: "moderate",
+			drivingScheduledOperationId: 1,
+			projectedWorkOrderFinishDate: "2026-07-16T02:00:00.000Z",
+			projectedWorkOrderLateHours: 8,
+			whyNow:
+				"Why now: Operation 1 is already past its planned finish and is the main schedule concern.",
+			explanation: "Work order WO-100 is projected 8 hours late.",
+			evidencePanels: [
+				{
+					label: "Work order WO-100",
+					entityType: "work_order",
+					why: "This is the delivery unit.",
+					calculation: "Direct record lookup.",
+					inputsUsed: ["work order WO-100"],
+					sourceRecords: ["scheduled_operations.work_order_ref=WO-100"],
+					whatItDoes: "Production order for PART-A.",
+					whyItMatters: "Its final routing step controls completion.",
+					currentState: "At risk.",
+				},
+				{
+					label: "Operation 1",
+					entityType: "operation",
+					why: "This is the driving operation.",
+					calculation: "Largest calculated finish impact.",
+					inputsUsed: ["operation number 1"],
+					sourceRecords: ["scheduled_operations.id=1"],
+					whatItDoes: "Milling step for PART-A.",
+					whyItMatters: "It drives the work-order projection.",
+					currentState: "At risk.",
+				},
+				{
+					label: "8 hours late",
+					entityType: "metric",
+					why: "The projected finish is later than plan.",
+					calculation: "projected finish - planned finish",
+					inputsUsed: ["planned finish", "projected finish"],
+					sourceRecords: ["scheduled_operations.id=1"],
+				},
+			],
+			explanationSource: "llm",
+		},
+		[atRiskOp()],
+	);
+	expect(html).toContain("Work order WO-100");
+	expect(html).not.toContain("risk score");
+	expect(html).toContain("Claim-specific confidence");
+	expect(html).toContain("Why now:");
+	expect(html).toContain("Operation 1");
+	expect(html).toContain("Why");
+	expect(html).toContain("What it is / does");
+	expect(html).toContain("Why it matters here");
+	expect(html).toContain("Current state");
+	expect(html).toContain("Explanation source: Validated LLM");
+	expect(html).not.toContain("operation-explanation");
+	expect(html.match(/aria-label="Show evidence for Operation 1"/g) ?? []).toHaveLength(1);
+	expect(html.match(/aria-label="Show evidence for Work order WO-100"/g) ?? []).toHaveLength(1);
+	expect(html).not.toContain('aria-label="Show evidence for main concern"');
+});
+
+test("paragraphs do not turn generic cause phrases into hover targets", () => {
+	const operation = atRiskOp({
+		explanation:
+			"Operation 1 is already past its planned finish and is the main concern for this work order.",
+		evidencePanels: [
+			{
+				label: "Operation 1",
+				entityType: "operation",
+				why: "This is the driving operation.",
+				calculation: "Selected by schedule exposure.",
+				inputsUsed: ["operation 1"],
+				sourceRecords: ["scheduled_operations.id=1"],
+			},
+			{
+				label: "is already past its planned finish",
+				entityType: "cause_or_signal",
+				why: "Its planned finish has passed.",
+				calculation: "current time > planned finish",
+				inputsUsed: ["current time", "planned finish"],
+				sourceRecords: ["scheduled_operations.id=1"],
+			},
+			{
+				label: "main concern",
+				entityType: "cause_or_signal",
+				why: "It has the largest schedule effect.",
+				calculation: "Largest counterfactual finish effect.",
+				inputsUsed: ["projected finish"],
+				sourceRecords: ["scheduled_operations.id=1"],
+			},
+		],
+	});
+	const html = renderOperationRow(operation);
+	expect(html).toContain('aria-label="Show evidence for Operation 1"');
+	expect(html).not.toContain('aria-label="Show evidence for is already past its planned finish"');
+	expect(html).not.toContain('aria-label="Show evidence for main concern"');
+});
+
+test("evidence popovers support hover, keyboard, click, and structured limitations", () => {
+	const html = renderHtml(
+		3,
+		new Map([[2, { name: "VMC-2", ops: [atRiskOp({ machineId: 2, machineName: "VMC-2" })] }]]),
+		undefined,
+		[
+			{
+				workOrderRef: "WO-7",
+				partNo: "PART-7",
+				severity: "at risk",
+				riskScore: 80,
+				confidence: "low",
+				drivingScheduledOperationId: 7,
+				projectedWorkOrderFinishDate: "2026-07-23T00:00:00.000Z",
+				projectedWorkOrderLateHours: 12,
+				whyNow: "Why now: Operation 7 is already past its planned finish.",
+				explanation: "Work order WO-7 is about 12 hours late.",
+				explanationSource: "deterministic fallback",
+				evidencePanels: [
+					{
+						label: "about 12 hours late",
+						entityType: "metric",
+						why: "Projected finish is later than plan.",
+						calculation: "projected - planned",
+						inputsUsed: ["planned finish", "projected finish"],
+						sourceRecords: ["scheduled_operations.work_order_ref=WO-7"],
+						evidenceLevel: "inferred",
+						confidence: "low",
+						provenFacts: ["Both dates are recorded."],
+						unsupportedConclusion: "All routing is sequential.",
+						limitationReason: "Predecessor relationships are missing.",
+						missingRelationships: ["confirmed predecessor relationship"],
+						dataQualityIssues: ["routing contradiction"],
+						warning: "One hour is unattributed.",
+					},
+				],
+			},
+		],
+	);
+	expect(html).toContain('class="evidence-button"');
+	expect(html).toContain('aria-expanded="false"');
+	expect(html).toContain('role="tooltip"');
+	expect(html).toContain("Limitation");
+	expect(html).not.toContain("What cannot be concluded");
+	expect(html).not.toContain("Why it cannot be concluded");
+	expect(html).not.toContain("Missing relationships");
+	expect(html).not.toContain("Data-quality issues");
+	expect(html).toContain("Cannot conclude that all routing is sequential.");
+	expect(html).toContain("Inferred");
+	expect(html).toContain("Low confidence");
+	expect(html).toContain("Explanation source: Validated fallback");
+	expect(html).toContain('event.key === "Escape"');
+	expect(html).toContain(":focus-within");
+	expect(html).toContain("position: fixed");
+	expect(html).toContain("max-height: calc(100vh - 1rem)");
+	expect(html).toContain("function positionEvidencePopover(trigger)");
+	expect(html).toContain('popover.dataset.placement = "top"');
+	expect(html).not.toContain("spaceBelow");
+	expect(html).toContain(
+		'window.addEventListener("scroll", positionVisibleEvidencePopovers, true)',
+	);
+	expect(html).toContain("overflow: visible");
+});
+
 test("renderHtml orders machines by severity and includes counts", () => {
 	const machines = new Map<number, { name: string; ops: OtdRiskReportRow[] }>();
 	machines.set(11, { name: "CNC-TC-13", ops: [watchOp()] });
@@ -86,6 +254,8 @@ test("renderHtml shows the model, tools, skills, and execution mode", () => {
 		executionMode: "llm",
 		model: "openrouter/deepseek/deepseek-v4-pro",
 		toolsUsed: ["generateOtdRiskReport"],
+		evidenceComponentsUsed: ["getOpenOperations", "getOperationProgress"],
+		modelRuntime: "OpenRouter through Flue",
 		skillsUsed: ["otd-risk-assessment", "otd-risk-narrative"],
 		narrativeSource: "llm with validated fallback",
 		llmNarratives: 58,
@@ -95,6 +265,8 @@ test("renderHtml shows the model, tools, skills, and execution mode", () => {
 	expect(html).toContain("Agent run details");
 	expect(html).toContain("openrouter/deepseek/deepseek-v4-pro");
 	expect(html).toContain("generateOtdRiskReport");
+	expect(html).toContain("getOpenOperations, getOperationProgress");
+	expect(html).toContain("OpenRouter through Flue");
 	expect(html).toContain("otd-risk-assessment, otd-risk-narrative");
 	expect(html).toContain("58 LLM-authored, 4 fallback");
 	expect(html).toContain(">llm<");

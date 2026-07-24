@@ -13,6 +13,7 @@
 		"seed:risk-driver-fixtures": "bun --env-file=.env.test scripts/seedRiskDriverFixtures.ts",
 		"run:otd-risk": "bun scripts/runOtdRiskAgent.ts",
 		"run:otd-risk:agent": "bun scripts/runOtdRiskAgent.ts",
+		"run:otd-risk:codex": "bun scripts/runCodexOtdReport.ts",
 		"serve:otd-risk": "bun scripts/serveOtdRiskReport.ts",
 		"test": "bun --env-file=.env.test test",
 		"test:db": "docker compose --env-file .env.test up -d test-db"

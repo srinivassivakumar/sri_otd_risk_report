@@ -12,8 +12,12 @@ interface OpRow {
 	planned_start_date: string;
 	planned_finish_date: string;
 	estimated_cycle_time_minutes: number;
+	estimated_setup_time_minutes: number;
 	assigned_machine_id: number | null;
 	machine_name: string | null;
+	status: string;
+	rework: boolean;
+	nc_program_name: string | null;
 }
 
 export const getOpenOperations = defineTool({
@@ -36,8 +40,12 @@ export const getOpenOperations = defineTool({
 				plannedStartDate: v.string(),
 				plannedFinishDate: v.string(),
 				estimatedCycleTimeMinutes: v.number(),
+				estimatedSetupTimeMinutes: v.number(),
 				assignedMachineId: v.nullable(v.number()),
 				machineName: v.nullable(v.string()),
+				status: v.string(),
+				rework: v.boolean(),
+				ncProgramName: v.nullable(v.string()),
 			}),
 		),
 	}),
@@ -55,8 +63,12 @@ export const getOpenOperations = defineTool({
         so.planned_start_date,
         so.planned_finish_date,
         so.estimated_cycle_time_minutes,
+        so.estimated_setup_time_minutes,
         so.assigned_machine_id,
-        m.name AS machine_name
+        m.name AS machine_name,
+        so.status,
+        so.rework
+        , so.nc_program_name
       FROM scheduled_operations so
       LEFT JOIN production_runs pr
         ON so.id = pr.scheduled_operation_id
@@ -80,8 +92,12 @@ export const getOpenOperations = defineTool({
 			plannedStartDate: new Date(r.planned_start_date).toISOString(),
 			plannedFinishDate: new Date(r.planned_finish_date).toISOString(),
 			estimatedCycleTimeMinutes: r.estimated_cycle_time_minutes,
+			estimatedSetupTimeMinutes: r.estimated_setup_time_minutes,
 			assignedMachineId: r.assigned_machine_id,
 			machineName: r.machine_name,
+			status: r.status,
+			rework: r.rework,
+			ncProgramName: r.nc_program_name,
 		}));
 
 		return { count: operations.length, operations };

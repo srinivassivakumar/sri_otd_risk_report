@@ -6,9 +6,13 @@ import {
 	OTD_RISK_ASSESSMENT_POLICY,
 	OTD_RISK_NARRATIVE_POLICY,
 } from "../skills/otdRiskPolicies.js";
-import { applyLlmRiskNarratives, type LlmRiskNarrative } from "../tools/applyLlmRiskNarratives.js";
+import {
+	applyLlmWorkOrderNarratives,
+	type LlmWorkOrderNarrative,
+} from "../tools/applyLlmWorkOrderNarratives.js";
+import type { OtdWorkOrderEvidence } from "../tools/buildOtdEvidenceGraph.js";
 import { generateOtdRiskHtml } from "../tools/generateOtdRiskHtml.js";
-import { prepareOtdRiskReport } from "../tools/generateOtdRiskReport.js";
+import { OTD_EVIDENCE_COMPONENTS, prepareOtdRiskReport } from "../tools/generateOtdRiskReport.js";
 
 configureOpenRouter();
 
@@ -22,7 +26,7 @@ observe((event) => {
 });
 
 const skillsUsed = ["otd-risk-assessment", "otd-risk-narrative"] as const;
-const toolsUsed = ["prepareOtdRiskReport", "generateOtdRiskHtml"] as const;
+const toolsUsed = ["prepareOtdEvidenceGraph", "generateOtdRiskHtml"] as const;
 export function normalizeModelExplanation(text: string): string {
 	let value = text.trim();
 	value = value.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
@@ -64,56 +68,69 @@ export default defineWorkflow({
 		const prepared = await prepareOtdRiskReport.run({
 			input: { organizationId: input.organizationId },
 		});
-		console.log("Tool used: prepareOtdRiskReport");
+		console.log("Tool used: prepareOtdEvidenceGraph");
 		console.log("Skill policy applied: otd-risk-assessment");
 		console.log("Skill policy applied: otd-risk-narrative");
 
-		const modelNarratives: LlmRiskNarrative[] = [];
+		const modelNarratives: LlmWorkOrderNarrative[] = [];
 		let actualModel = env.OPENROUTER_MODEL;
-		for (const [operationIndex, evidence] of prepared.narrativeEvidence.entries()) {
+		const workOrderEvidence = prepared.workOrderEvidence as OtdWorkOrderEvidence[];
+		for (const [workOrderIndex, evidence] of workOrderEvidence.entries()) {
 			try {
-				const session = await harness.session(`narrative-${evidence.scheduledOperationId}`);
+				const session = await harness.session(`work-order-${evidence.workOrderRef}`);
+				const promptEvidence = evidence.narrativeBrief;
 				const response = await session.prompt(
 					[
-						"Write the OTD risk explanation for this one operation using the loaded policies.",
-						"Return only the explanation as plain text in one to three complete sentences.",
-						"Do not return JSON, an operation ID, a label, markdown, analysis, or commentary.",
-						"Use only the supplied evidence, preserve numeric values exactly, and do not recommend actions.",
-						`Operation evidence: ${JSON.stringify(evidence)}`,
+						"Write one clear shop-floor explanation for this at-risk work order using only the approved supervisor brief.",
+						"Return only one connected plain-text paragraph, normally three to six concise complete sentences.",
+						"Do not return JSON, headings, labels, markdown, analysis, or commentary.",
+						"Lead with the supplied primary risk diagnosis and make the supplied non-obvious finding clear.",
+						"Express the diagnosis as a natural sentence; do not start with or repeat its display label as a heading.",
+						"Explain the strongest supplied evidence, then the supplied operational consequence when it adds distinct information.",
+						"End with the supplied important distinction so the supervisor knows which conclusion is reliable and which is uncertain.",
+						"Preserve the brief's presentation-ready labels and values exactly.",
+						"Do not expose internal scheduled-operation IDs, raw ISO timestamps, formulas, remaining quantities, rates, sample sizes, or low-level calculation inputs.",
+						"Use no more than four decision-relevant metrics in the paragraph.",
+						"Describe inferred relationships cautiously, exactly as stated in the brief.",
+						"Use longer or shorter for cycle duration, and slower, faster, or below pace for production rate.",
+						"Say estimated whenever the brief marks remaining duration as estimated.",
+						"Preserve claim-specific confidence differences without using a generic confidence disclaimer.",
+						"Keep confidence language in the closing distinction instead of inserting it into the main outcome sentence.",
+						"Do not add an unknown-cause sentence unless rootCauseStatus.visibleInParagraph is true and it materially changes interpretation.",
+						"Do not repeat lateness, expired dates, or the same shortfall merely to reach a sentence count.",
+						"Do not recommend actions.",
+						"Do not include proof-section headings such as Why, Calculation, Inputs used, or Source records; TypeScript renders those separately in hover panels.",
+						`Approved supervisor brief: ${JSON.stringify(promptEvidence)}`,
 					].join(" "),
 					{ thinkingLevel: "minimal" },
 				);
 				const explanation = normalizeModelExplanation(response.text);
 				if (!explanation) {
 					console.warn(
-						`Narrative ${operationIndex + 1}/${prepared.narrativeEvidence.length} for operation ${evidence.scheduledOperationId} was empty; deterministic fallback will be used.`,
+						`Narrative ${workOrderIndex + 1}/${prepared.workOrderEvidence.length} for work order ${evidence.workOrderRef} was empty; deterministic fallback will be used.`,
 					);
 					continue;
 				}
 				modelNarratives.push({
-					scheduledOperationId: evidence.scheduledOperationId,
+					workOrderRef: evidence.workOrderRef,
 					explanation,
 				});
 				actualModel = `${response.model.provider}/${response.model.id}`;
 				console.log(
-					`Narrative ${operationIndex + 1}/${prepared.narrativeEvidence.length}: operation ${evidence.scheduledOperationId} returned by ${actualModel}`,
+					`Narrative ${workOrderIndex + 1}/${prepared.workOrderEvidence.length}: work order ${evidence.workOrderRef} returned by ${actualModel}`,
 				);
 			} catch (error) {
 				console.warn(
-					`Model request failed for operation ${evidence.scheduledOperationId}; deterministic fallbacks will be used for it and all remaining operations: ${error instanceof Error ? error.message : String(error)}`,
+					`Model request failed for work order ${evidence.workOrderRef}; deterministic fallbacks will be used for it and all remaining work orders: ${error instanceof Error ? error.message : String(error)}`,
 				);
 				break;
 			}
 		}
 
-		const applied = applyLlmRiskNarratives(
-			prepared.rows,
-			prepared.narrativeEvidence,
-			modelNarratives,
-		);
+		const applied = applyLlmWorkOrderNarratives(workOrderEvidence, modelNarratives);
 		for (const rejected of applied.rejected) {
 			console.warn(
-				`Narrative fallback for operation ${rejected.scheduledOperationId}: ${rejected.reason}`,
+				`Narrative fallback for work order ${rejected.workOrderRef}: ${rejected.reason}`,
 			);
 		}
 
@@ -121,6 +138,8 @@ export default defineWorkflow({
 			executionMode: "llm" as const,
 			model: actualModel,
 			toolsUsed: [...toolsUsed],
+			evidenceComponentsUsed: [...OTD_EVIDENCE_COMPONENTS],
+			modelRuntime: "OpenRouter through Flue",
 			skillsUsed: [...skillsUsed],
 			narrativeSource: "llm with validated fallback" as const,
 			llmNarratives: applied.llmNarratives,
@@ -129,7 +148,8 @@ export default defineWorkflow({
 		const htmlResult = await generateOtdRiskHtml.run({
 			input: {
 				organizationId: input.organizationId,
-				rows: applied.rows,
+				rows: prepared.rows,
+				workOrders: applied.workOrders,
 				outputPath: input.outputPath,
 				metadata,
 			},

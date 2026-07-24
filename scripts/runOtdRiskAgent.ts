@@ -104,10 +104,8 @@ async function runDeterministicReport(
 	mode: "deterministic" | "fallback" = "deterministic",
 	configuredModel?: string,
 ): Promise<number> {
-	const [{ generateOrganizationRiskReport }, { getDb }] = await Promise.all([
-		import("../tools/generateOtdRiskReport.js"),
-		import("../db/client.js"),
-	]);
+	const [{ generateOrganizationRiskReport, OTD_EVIDENCE_COMPONENTS }, { getDb }] =
+		await Promise.all([import("../tools/generateOtdRiskReport.js"), import("../db/client.js")]);
 	try {
 		const result = await generateOrganizationRiskReport({
 			...options,
@@ -118,6 +116,8 @@ async function runDeterministicReport(
 						? `${configuredModel} (LLM failed; deterministic fallback used)`
 						: "Not used (deterministic mode)",
 				toolsUsed: ["generateOtdRiskReport"],
+				evidenceComponentsUsed: [...OTD_EVIDENCE_COMPONENTS],
+				modelRuntime: "Not used (deterministic calculation pipeline)",
 				skillsUsed: [],
 			},
 		});

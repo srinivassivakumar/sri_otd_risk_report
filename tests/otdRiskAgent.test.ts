@@ -14,7 +14,7 @@ test("normalizes a single plain-text model explanation without JSON", () => {
 	expect(normalizeModelExplanation("   ")).toBe("");
 });
 
-test("wires the optimized OTD agent with its tool and domain skills", async () => {
+test("wires the work-order evidence agent with its tool and domain skills", async () => {
 	const projectRoot = `${import.meta.dir}/..`;
 	const agentSource = await Bun.file(`${projectRoot}/agents/otdRiskAgent.ts`).text();
 	const assessmentSkill = await Bun.file(
@@ -36,17 +36,20 @@ test("wires the optimized OTD agent with its tool and domain skills", async () =
 	expect(workflowSource).toContain("OTD_RISK_ASSESSMENT_POLICY");
 	expect(workflowSource).toContain("OTD_RISK_NARRATIVE_POLICY");
 	expect(runtimePolicies).toContain("notStarted=true");
-	expect(runtimePolicies).toContain("Never recommend a fix");
+	expect(runtimePolicies).toContain("Never recommend an intervention");
 	expect(workflowSource).toContain("prepareOtdRiskReport.run");
 	expect(workflowSource).toContain("session.prompt(");
 	expect(workflowSource).toContain("normalizeModelExplanation(response.text)");
-	expect(workflowSource).toContain("scheduledOperationId: evidence.scheduledOperationId");
-	expect(workflowSource).toContain("Return only the explanation as plain text");
+	expect(workflowSource).toContain("workOrderRef: evidence.workOrderRef");
+	expect(workflowSource).toContain(
+		"Return only one connected plain-text paragraph, normally three to six concise complete sentences",
+	);
+	expect(workflowSource).toContain("const promptEvidence = evidence.narrativeBrief");
+	expect(workflowSource).toContain("Do not expose internal scheduled-operation IDs");
+	expect(workflowSource).toContain("evidenceComponentsUsed");
 	expect(workflowSource).not.toContain("parseNarrativeBatchResponse");
 	expect(workflowSource).not.toContain("narrativeBatchSchema");
-	expect(workflowSource).toMatch(
-		/harness\.session\(`narrative-\$\{evidence\.scheduledOperationId\}`\)/,
-	);
+	expect(workflowSource).toMatch(/harness\.session\(`work-order-\$\{evidence\.workOrderRef\}`\)/);
 	expect(workflowSource).toContain('thinkingLevel: "minimal"');
 	expect(workflowSource).toContain("generateOtdRiskHtml.run");
 	expect(workflowSource).toContain("model: env.OPENROUTER_MODEL");

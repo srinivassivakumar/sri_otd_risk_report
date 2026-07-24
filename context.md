@@ -134,10 +134,71 @@ that a supervisor can follow in one pass.
 
 Target length:
 
-- 4 to 6 short sentences for the main explanation
-- 1 sentence if only a compact summary is needed
+- normally 3 to 6 short sentences for the main explanation
+- no more than four decision-relevant metrics
+- one primary diagnosis and up to two complementary insights when both materially improve understanding
 
-Do not force all five parts when evidence is missing. Use only what is true and supported.
+Use the fewest sentences needed to communicate the finding clearly. Never add a
+sentence merely to satisfy a fixed paragraph length. When evidence is missing,
+omit the slot instead of replacing it with boilerplate.
+
+Show a separate `Why now:` line above the paragraph. It must explain the current
+urgency using a calculated condition such as a passed planned finish, missed
+planned start, live downstream impact, or largest calculated work-order finish
+effect. It must not present the driving operation as a proven physical root
+cause.
+
+Select complementary insights according to evidence strength, size of
+operational impact, supervisor usefulness, distinctiveness, and whether the
+insight adds information not already communicated. Prefer one insight that
+explains why the schedule is slipping and one that explains what may be
+affected. Keep all unselected evidence in hover proof.
+
+## Risk-nature classification
+
+Every work-order report must distinguish the nature of the detected risk:
+
+- `measured execution risk`: observed execution proves performance is below the approved comparison;
+- `routing cascade risk`: a supported routing relationship exposes later work;
+- `capacity conflict risk`: overlapping demand exceeds usable shared-machine capacity;
+- `planning-assumption risk`: the projection materially depends on planned or estimated values;
+- `execution-visibility risk`: the schedule is late but live execution evidence cannot confirm actual pace;
+- `proven-cause risk`: a directly linked shop-floor event explains a measured loss.
+
+A work order may have multiple risk types, but deterministic rules must select
+one primary type from the strongest evidence. The LLM may explain the supplied
+classification but must never create, modify, or upgrade it.
+
+## Supervisor discovery
+
+Every explanation should communicate the most important non-obvious finding
+supported by the evidence. The discovery must come from a supported comparison,
+contradiction, propagation effect, capacity interaction, or evidence-quality
+issue—not dramatic wording.
+
+Examples include:
+
+- observed performance is materially worse than valid comparable work;
+- a local delay is beginning to expose downstream routing;
+- shared-machine demand is making schedule recovery less likely;
+- a large warning depends primarily on planning assumptions;
+- missing or stale execution records prevent confirmation of actual performance.
+
+## Claim-specific confidence
+
+Do not reduce an entire work order to one confidence rating. Maintain separate
+confidence for the schedule risk, measured performance, routing impact,
+machine-capacity impact, and physical root cause. Attach uncertainty only to
+the claim it affects.
+
+Prefer plain language such as:
+
+`The measured slowdown is reliable, but the exact downstream effect is less certain.`
+
+Do not automatically place an unknown-cause disclaimer in every paragraph.
+Keep missing cause coverage in hover proof by default. Mention it in the main
+paragraph only when it materially changes how the schedule warning should be
+interpreted.
 
 ## Benchmark paragraph style
 
@@ -173,7 +234,10 @@ Avoid benchmark misses such as:
 - omitting supported pace, historical, machine-conflict, or work-order-impact
   evidence when those signals are available
 
-Do not copy it literally for all reports. Use it as a style and structure benchmark.
+Do not copy it literally for all reports. Use it as a depth, clarity, and
+connected-reasoning benchmark—not a required sentence structure. Reports should
+differ when their evidence differs. A measured execution problem must not sound
+like an execution-visibility or planning-assumption problem.
 
 ## Dynamic paragraph assembly rules
 
@@ -212,19 +276,26 @@ Rules:
 
 Assembly preference:
 
-1. `main_issue`
-2. `why_now`
-3. strongest quantified driver such as `pace_vs_plan` or decisive shortfall
-4. `history_comparison` when it strengthens the case that this is not normal
-5. `downstream_effect`
-6. `machine_conflict`
-7. `customer_or_work_order_impact`
-8. `risk_acceleration` or `micro_loss_pattern` when materially important
-9. `data_quality_note`
-10. `confidence_note`
+1. primary risk nature
+2. the most important non-obvious finding
+3. strongest evidence supporting that finding
+4. one distinct affected operation, capacity window, or commitment when supported
+5. claim-specific uncertainty that materially changes interpretation
 
 When evidence is missing, omit the slot cleanly. Do not replace it with generic
 phrases.
+
+## Supervisor-friendly transformations
+
+The deterministic calculation layer may supply both an exact metric and an
+approved plain-language interpretation, for example:
+
+- exact evidence: `109.42% longer than the historical median`
+- visible interpretation: `more than twice the normal cycle time`
+
+The LLM may use only supplied transformations. It must never independently
+recalculate, round, or reinterpret a metric. Exact values, formulas, inputs,
+sample quality, and source records remain available in hover proof.
 
 ## Mandatory report behavior
 
@@ -314,6 +385,10 @@ Visible report text should stay concise.
 
 Whenever a claim contains a number or important reason, the UI should expose a hover panel, tooltip, or popover that explains the claim.
 
+Important operational entities must also expose hover proof. This includes a
+work order, operation, machine, part, customer, or routing step when it appears
+in the supervisor narrative or report header.
+
 This is not optional for important metrics.
 
 ### Every hover should have 4 sections
@@ -324,6 +399,33 @@ This is not optional for important metrics.
 - `Source records`
 
 These four sections are the minimum traceability requirement.
+
+### Entity hover sections
+
+Entity hovers use these four sections:
+
+- `What it is / does`
+- `Why it matters here`
+- `Current state`
+- `Source records`
+
+Supported entity types are:
+
+- `work_order`
+- `operation`
+- `machine`
+- `part`
+- `customer`
+- `routing_step`
+- `metric`
+- `cause_or_signal`
+
+Use the shop-floor operation number in visible text. Keep the internal
+`scheduled_operations.id` in `Source records`.
+
+For a machine, state only its proven role and current evidence. If no linked
+downtime, unavailability, or planned-window contention is proven, say:
+`No additional machine constraint is proven by the supplied evidence.`
 
 ### Hover design rules
 
@@ -359,6 +461,28 @@ Examples of numbers that should support hover traceability:
 - projected work-order delay
 - probability of missing plan
 - hours lost to downtime, setup overrun, or upstream wait
+
+## Supervisor narrative density rule
+
+The main paragraph should normally contain no more than four
+decision-relevant metrics:
+
+1. work-order lateness or schedule consequence
+2. the driving operation's main measured gap
+3. one useful historical or pace percentage
+4. the projected completion date or one material affected relationship
+
+Do not expose raw ISO timestamps, internal scheduled-operation IDs, formulas,
+remaining quantities, rates, sample sizes, or intermediate calculation values
+in the main paragraph. Keep them in hover proof.
+
+Dates must be formatted for a supervisor and include an explicit timezone,
+for example `27 Jul 2026, 00:30 UTC`. When the organization timezone is
+available, prefer that configured local timezone.
+
+Do not repeat the work-order explanation inside every operation card. The
+work-order paragraph carries the operational story; operation cards identify
+the step, machine, risk state, and dates, with details available through hover.
 
 ## Official metric definition rule
 
@@ -634,7 +758,7 @@ If validation fails:
 
 1. reject the LLM explanation
 2. generate a deterministic explanation from the validated evidence
-3. clearly mark the explanation as `deterministic fallback`
+3. clearly display `Explanation source: Validated fallback`
 4. record which validation rules failed
 5. preserve the original calculated classification, values, and evidence
 
@@ -826,3 +950,118 @@ Every strong factory insight should let a supervisor say:
 `I can see what is wrong, why it is happening, what proves it, what else it will affect, and how much I should trust this conclusion.`
 
 If a report cannot answer those five things, it is not yet intelligent enough.
+
+## Evidence relationship and confidence policy
+
+The TypeScript pipeline calculates and verifies every number, cohort, classification, dependency, confidence score, and relationship that the report may mention. The LLM writes only the short supervisor paragraph from approved evidence. It must not calculate lateness, select comparison cohorts, create joins, decide routing dependencies, invent root causes, modify values, or turn an indicator into a proven cause.
+
+Use these evidence levels consistently:
+
+- `proven`: a direct transactional relationship establishes the claim;
+- `recorded`: a person or source system recorded the claim, without necessarily proving causation;
+- `inferred`: one unambiguous relationship is derived from verified records; confidence is moderate at most;
+- `correlated`: events occurred near one another but attribution or causation is not established; confidence is low;
+- `unavailable`: the required relationship or data does not exist; no causal conclusion is permitted.
+
+Render the evidence level and claim confidence as badges at the top of every
+hover. A proven numerical metric may use the display label `Calculated`.
+Fallback prose must be visibly labelled `Explanation source: Validated
+fallback`; accepted model prose must be labelled `Explanation source: Validated
+LLM`.
+
+Every important visible claim must have its own confidence and hover evidence. Do not let one overall work-order confidence hide differences between measured cycle performance, remaining-duration estimates, routing projection, machine pressure, and root-cause attribution.
+
+For `correlated` and `unavailable` evidence, the hover must always state:
+
+- what the database proves;
+- what it suggests;
+- what cannot be concluded;
+- why confidence is low or no conclusion is allowed;
+- which exact relationship or source record is missing.
+
+Use explicit wording: `Confidence is low to declare [conclusion] because [required relationship or data] is missing.`
+
+This limitation wording is conditional, not boilerplate. Create and show it only
+when the report checked that domain and found a relevant record or signal for
+the operation, machine, run, or time window. Examples include a matching
+downtime interval, an actual setup session, `NO LOAD`, rework status,
+`WTG FOR TOOLS`, a stopped state, or a maintenance-labelled event. Planned setup
+alone, operator identity alone, and a run timestamp alone are context—not
+evidence of a setup, operator, or shift problem. If no relevant anomaly signal
+exists, omit that cause domain entirely. Absence of a signal is not evidence
+that a cause was checked and disproved.
+
+## Delay reconciliation policy
+
+The projected work-order lateness hover must reconcile:
+
+`accumulated lateness + future routing exposure + separately counted waiting or unavailability - overlap adjustment + unattributed remainder = projected lateness`
+
+Do not count machine unavailability twice when the calendar projection already includes it. When sequential versus parallel routing is not proven, do not add every operation duration. Preserve uncertainty as `unattributedHours`, explain it, and reduce routing-projection confidence. If the result does not reconcile within the explicit rounding tolerance, show a warning and do not render it as a high-confidence claim.
+
+## Historical comparison terminology and cohort policy
+
+Cycle duration uses `longer` or `shorter`. Production rate uses `slower`, `faster`, or `below pace`. Never say a cycle time is `slower`.
+
+The deterministic cohort selector must document current observed cycle, median, percentile range, sample size, history dates, inclusion criteria, exclusion reasons, unavailable criteria, confidence, and source records. It should consider exact or approved part family, operation number and type, exact or approved machine family, comparable quantity, material, rework status, NC program, minimum sample size, maximum history age, and data quality. Missing material, family, or NC-program relationships must be disclosed rather than silently treated as matches.
+
+Use an adaptive bounded history policy rather than loading all available
+history. Check 30, 60, 90, then 180 days; use the shortest window containing at
+least 30 valid comparable cycles; retain no more than the 50 most recent valid
+cycles, with no more than 15 cycles from one completed operation; and withhold
+the comparison when fewer than 8 valid cycles or fewer than 3 distinct
+completed operations exist after all filters. A lookback window qualifies only
+when both the cycle target and distinct-operation minimum are met. Many cycle
+events from one job must not be presented as many comparable jobs. The hover
+must show the selected lookback, cycle sample size, distinct
+completed-operation count, per-operation cap, maximum lookback, overall sample
+cap, and why that window was selected.
+
+## Working-calendar capacity policy
+
+Remaining capacity must be calculated in the effective factory-calendar
+timezone and must use active `shifts`, shift-linked `shift_breaks`, active
+organization-wide `breaks`, the single effective `holiday_calendars` record for
+each date, its `weekly_off_rules` and `holiday_dates`, and
+`machine_unavailabilities`. Merge overlapping shifts before summing capacity and
+merge overlapping break intervals before subtracting them so shared windows are
+not double-counted. A machine-unavailability date removes the full local
+production day because the source table has date grain, not an hourly interval.
+
+The capacity or shortfall hover must expose the timezone, calendar and shift
+records used, number of both break types applied, weekly-off dates, holiday
+dates, machine-unavailable dates, and any calendar ambiguity. Do not call an
+unavailability record maintenance unless a separate maintenance relationship
+supports that conclusion.
+
+## Routing reliability policy
+
+A greater operation number suggests a later routing position but does not prove a blocking dependency. Check confirmed predecessor links, planned-date contradictions, actual starts, produced quantity, and possible parallel execution. Use `may also be affected` for inferred routing. Never say `blocked`, `cannot start`, or `must wait` unless a confirmed dependency supports it.
+
+When predecessor data is missing, say: `Confidence is low to declare Operation [N] as blocked because the database does not contain a confirmed predecessor relationship.`
+
+## Estimated-data policy
+
+When observed cycle time is absent and planned cycle time supplies remaining duration, the visible sentence must say `estimated`. The hover must show planned cycle time, missing observed cycle time, remaining quantity, deterministic calculation, confidence reduction, and source records.
+
+## Root-cause boundaries
+
+Check downtime, machine stoppage, setup, material, quality, tooling, alarms, maintenance, operator, shift, and rework. Keep these limits:
+
+- downtime without a direct production-run link is inferred only when exactly one run overlaps; multiple overlaps are correlated and receive no lost-hours attribution;
+- planned setup without an actual setup session cannot prove overrun;
+- `NO LOAD` does not prove a material shortage;
+- rework status does not prove a defect or responsible process;
+- `WTG FOR TOOLS` does not prove a tool failure;
+- `STOPPED`, `FEED_HOLD`, `OPTIONAL_STOP`, `PROGRAM_STOPPED`, or `INTERRUPTED` does not identify a failure mode;
+- machine unavailability does not prove maintenance;
+- operator identity is execution context, not blame;
+- timestamp overlap does not prove an exact shift when shift ID, timezone, or non-overlapping windows are missing.
+
+The `main concern` hover must separate proven facts, indicators checked, conclusions not proven, missing relationships, and confidence in the measured problem versus confidence in its cause.
+
+## Rendering and validation policy
+
+Keep formulas, intermediate values, raw IDs, and source-record details out of the visible paragraph. Every important entity and metric must open a structured, keyboard-accessible evidence popover. Metric proof retains `Why`, `Calculation`, `Inputs used`, and `Source records`; entity proof retains `What it is / does`, `Why it matters here`, `Current state`, and `Source records`. Add evidence level, confidence, proven/inferred facts, unsupported conclusion, limitation reason, missing relationships, data-quality issues, and warnings when relevant.
+
+Reject an LLM paragraph that invents a number, operation, work order, machine, relationship, cause, or recommendation; exposes an internal scheduled-operation ID or raw ISO timestamp; uses duration/rate terminology incorrectly; omits `estimated` for estimated remaining duration; presents inferred routing as confirmed blocking; blames an operator; or converts machine-state evidence into a root cause. Use the deterministic work-order fallback and record the rejection reason.

@@ -31,12 +31,18 @@ const healthyCalculationInput = {
 test("calculates a healthy operation from observed production data", () => {
 	const result = calculateOperationRiskFeatures(healthyCalculationInput);
 
-	expect(result).toEqual({
+	expect(result).toMatchObject({
 		scheduledOperationId: 17,
+		targetQuantity: 100,
+		quantityProduced: 40,
+		remainingQuantity: 60,
 		notStarted: false,
 		cycleTimeSource: "observed",
 		requiredRate: 12,
 		actualRate: 12,
+		requiredCycleTimeMinutes: 5,
+		currentCycleTimeMinutes: 5,
+		paceGapPercent: 0,
 		projectedFinishDate: "2026-07-10T13:00:00.000Z",
 		hoursShort: 0,
 		upstreamBlocked: false,
@@ -149,6 +155,14 @@ function createDependencies(
 			quantityProduced: 40,
 			actualStartTime: "2026-07-10T06:30:00.000Z",
 			avgCycleTimeSeconds: 300,
+			actualDowntimeMinutes: 0,
+			setupDurationMinutes: 0,
+			productionDurationMinutes: 0,
+			reworkDurationMinutes: 0,
+			spindleTimeMinutes: 0,
+			cuttingTimeMinutes: 0,
+			activeRunIds: [],
+			dataQualityIssues: [],
 		}),
 		getRemainingCapacity: async () => ({ remainingAvailableHours: 5 }),
 		getUpstreamChainStatus: async () => ({ isBlocked: false }),
@@ -166,6 +180,14 @@ test("orchestrates OTD-03 through OTD-06 with operation context", async () => {
 				quantityProduced: 40,
 				actualStartTime: "2026-07-10T06:30:00.000Z",
 				avgCycleTimeSeconds: 300,
+				actualDowntimeMinutes: 0,
+				setupDurationMinutes: 0,
+				productionDurationMinutes: 0,
+				reworkDurationMinutes: 0,
+				spindleTimeMinutes: 0,
+				cuttingTimeMinutes: 0,
+				activeRunIds: [],
+				dataQualityIssues: [],
 			};
 		},
 		getRemainingCapacity: async (input) => {
@@ -329,6 +351,14 @@ test("batch orchestration respects its operation concurrency limit", async () =>
 				quantityProduced: 40,
 				actualStartTime: "2026-07-10T06:30:00.000Z",
 				avgCycleTimeSeconds: 300,
+				actualDowntimeMinutes: 0,
+				setupDurationMinutes: 0,
+				productionDurationMinutes: 0,
+				reworkDurationMinutes: 0,
+				spindleTimeMinutes: 0,
+				cuttingTimeMinutes: 0,
+				activeRunIds: [],
+				dataQualityIssues: [],
 			};
 		},
 	});

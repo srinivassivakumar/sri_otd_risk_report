@@ -24,10 +24,7 @@ function validateNarrative(explanation: string, evidence: OtdRiskNarrativeEviden
 		return "Narrative recommends an intervention instead of describing risk.";
 	}
 
-	const allowedNumbers = new Set<string>([
-		String(evidence.upcomingUnavailabilityHours),
-		...(evidence.hoursShort === null ? [] : [String(evidence.hoursShort)]),
-	]);
+	const allowedNumbers = new Set(JSON.stringify(evidence).match(/-?\d+(?:\.\d+)?/g) ?? []);
 	for (const numericValue of value.match(/-?\d+(?:\.\d+)?/g) ?? []) {
 		if (!allowedNumbers.has(numericValue)) {
 			return `Narrative contains unsupported number ${numericValue}.`;
@@ -35,6 +32,13 @@ function validateNarrative(explanation: string, evidence: OtdRiskNarrativeEviden
 	}
 	if (evidence.notStarted && !/not (?:yet )?started/i.test(value)) {
 		return "Not-started evidence is not stated explicitly.";
+	}
+	if (
+		/\b(caused by|because of|due to)\b.*\b(spindle|operator|material|quality|tooling|maintenance)\b/i.test(
+			value,
+		)
+	) {
+		return "Narrative states an unsupported shop-floor cause.";
 	}
 	return null;
 }

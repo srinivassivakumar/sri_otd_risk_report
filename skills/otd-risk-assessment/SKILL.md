@@ -1,28 +1,49 @@
 ---
 name: otd-risk-assessment
-description: Applies the OTD operation-risk classification policy and verifies that report verdicts are evidence-based.
+description: Governs evidence interpretation for operation- and work-order-level OTD risk reports. Use when classifying, prioritizing, reviewing, or explaining schedule risk from a trusted evidence graph.
 ---
 
 # OTD Risk Assessment
 
-Use this skill whenever generating or reviewing an OTD risk report.
+## Trust the calculation layer
 
-## Policy
+- Accept supplied operation and work-order classifications as final.
+- Never invent, estimate, recalculate, round, raise, or lower a supplied value or verdict.
+- Omit failed computations and on-track work unless the report contract explicitly requests them.
+- Treat the evidence graph, claim identifiers, relationship strengths, confidence, and source records as the only factual basis.
 
-1. Use only computed feature values. Never invent, estimate, recalculate, or silently round evidence.
-2. Treat `notStarted: true` and `upstreamBlocked: true` as independently decisive **at risk** flags.
-3. Otherwise classify `hoursShort` as:
-   - exactly `0`: **on track**;
-   - greater than `0` and at most `2`: **watch**;
-   - greater than `2`: **at risk**.
-4. Escalate a watch-level positive shortfall to **at risk** when `upcomingUnavailabilityHours` is also positive.
-5. Do not escalate an otherwise on-track operation solely for upcoming unavailability because capacity already accounts for it.
-6. Rank decisive flags first, combined shortfall and unavailability second, and shortfall-only risks last. Within a group, rank larger supplied shortfalls first.
-7. Preserve the verdict when `cycleTimeSource` is `estimated`, but explicitly lower confidence.
-8. Omit on-track operations. Never invent a result for an operation whose feature computation failed.
+The deterministic policy remains:
 
-## Optimized agent workflow
+- Treat `notStarted: true` and `upstreamBlocked: true` as independently decisive `at risk` flags.
+- Otherwise treat `hoursShort = 0` as on track, `0 < hoursShort <= 2` as watch, and `hoursShort > 2` as at risk.
+- Escalate watch to at risk when upcoming unavailability is positive.
+- Do not escalate on-track work solely for upcoming unavailability.
 
-The `prepareOtdRiskReport` tool implements classification deterministically for the complete batch. The trusted workflow invokes this skill first, prepares evidence once, asks the selected model only for narratives, and renders with `generateOtdRiskHtml`. Do not reload operations, recompute features, or reassess classifications in the model.
+## Interpret relationship strength
 
-The trusted workflow loads this policy directly into each single-operation narrative session. Do not spend a separate model call merely confirming that the policy is loaded. Detailed assessments remain in the generated HTML and are intentionally omitted from model context.
+- Treat `direct` evidence as recorded against the operation or run.
+- Treat `derived` evidence as a trusted deterministic calculation.
+- Describe `inferred` evidence cautiously with wording such as `appears`, `is exposed`, or `is planned to overlap`.
+- Treat `correlated` evidence only as a warning signal. Never state that it caused the delay.
+- Call an operation a driving or controlling step only when the supplied work-order impact identifies it.
+- Distinguish operation lateness from work-order lateness. Never assume all local delay reaches the final commitment.
+
+## Prioritize supervisor value
+
+Rank candidate claims by:
+
+1. commitment and work-order effect;
+2. current urgency;
+3. measured contribution;
+4. evidence strength;
+5. distinctiveness from other claims.
+
+Prefer the strongest explanation of what is wrong, why it matters now, and what work is affected. Avoid double-counting the same lost time as downtime, slow pace, and capacity loss unless the supplied loss attribution separates those categories.
+
+## Preserve confidence
+
+- Use the supplied confidence level.
+- Explain the actual evidence limitations instead of repeating a fixed confidence sentence.
+- Treat missing quantity, missing start time, estimated cycle time, stale evidence, weak history, or inferred relationships as confidence limits only when supplied.
+
+The `prepareOtdEvidenceGraph` tool performs database retrieval, calculations, classification, relationship building, and claim construction once for the complete batch. Do not rerun those calculations in the model.

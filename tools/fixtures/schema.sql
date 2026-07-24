@@ -142,6 +142,49 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_production_run
 	ON public.production_runs (scheduled_operation_id, organization_id)
 	WHERE status = 'active';
 
+CREATE TABLE IF NOT EXISTS public.production_time_logs (
+	id SERIAL PRIMARY KEY,
+	production_run_id INTEGER NOT NULL REFERENCES public.production_runs (id) ON DELETE CASCADE,
+	organization_id INTEGER NOT NULL REFERENCES public.organizations (id) ON DELETE CASCADE,
+	operator_id TEXT NOT NULL,
+	start_time TIMESTAMPTZ NOT NULL,
+	end_time TIMESTAMPTZ,
+	event_type TEXT NOT NULL DEFAULT 'production',
+	status TEXT NOT NULL DEFAULT 'active',
+	duration_minutes INTEGER NOT NULL DEFAULT 0,
+	total_downtime_minutes INTEGER NOT NULL DEFAULT 0,
+	actual_downtime_minutes INTEGER NOT NULL DEFAULT 0,
+	spindle_time_minutes INTEGER NOT NULL DEFAULT 0,
+	quantity_in_session INTEGER NOT NULL DEFAULT 0,
+	starting_unit_number INTEGER,
+	ending_unit_number INTEGER,
+	cnc_power_on_start_seconds DOUBLE PRECISION,
+	cnc_cutting_start_seconds DOUBLE PRECISION,
+	cnc_power_on_end_seconds DOUBLE PRECISION,
+	cnc_cutting_end_seconds DOUBLE PRECISION,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT chk_production_time_logs_event_type CHECK (
+		event_type IN ('setup', 'production', 'rework')
+	),
+	CONSTRAINT chk_production_time_logs_status CHECK (
+		status IN ('active', 'paused', 'completed')
+	)
+);
+
+CREATE INDEX IF NOT EXISTS idx_production_time_logs
+	ON public.production_time_logs (production_run_id, organization_id);
+
+CREATE INDEX IF NOT EXISTS idx_production_time_logs_production_run_id
+	ON public.production_time_logs (production_run_id);
+
+CREATE INDEX IF NOT EXISTS idx_production_time_logs_start_time
+	ON public.production_time_logs (start_time);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_production_time_log
+	ON public.production_time_logs (production_run_id, organization_id)
+	WHERE status = 'active';
+
 CREATE TABLE IF NOT EXISTS public.shifts (
 	id SERIAL PRIMARY KEY,
 	name TEXT NOT NULL,
@@ -174,6 +217,22 @@ CREATE TABLE IF NOT EXISTS public.shift_breaks (
 
 CREATE INDEX IF NOT EXISTS idx_shift_breaks_organization_id
 	ON public.shift_breaks (organization_id);
+
+CREATE TABLE IF NOT EXISTS public.breaks (
+	id SERIAL PRIMARY KEY,
+	name TEXT NOT NULL,
+	start_time TIME NOT NULL,
+	duration_minutes INTEGER NOT NULL,
+	end_time TIME NOT NULL,
+	is_active BOOLEAN NOT NULL DEFAULT true,
+	organization_id INTEGER NOT NULL,
+	deleted_at TIMESTAMP,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_breaks_organization_id
+	ON public.breaks (organization_id);
 
 CREATE TABLE IF NOT EXISTS public.holiday_calendars (
 	id SERIAL PRIMARY KEY,

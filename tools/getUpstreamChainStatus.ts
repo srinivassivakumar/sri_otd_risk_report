@@ -1,6 +1,7 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
 import { getDb } from "../db/client.js";
+import { buildRoutingContext, type RoutingOperation } from "./getRoutingContext.js";
 
 export const getUpstreamChainStatus = defineTool({
 	name: "getUpstreamChainStatus",
@@ -23,18 +24,34 @@ export const getUpstreamChainStatus = defineTool({
 	}),
 	async run({ input }) {
 		const db = getDb();
-		const rows = await db`
-			SELECT operation_name, operation_number, status
+		const rows = (await db`
+			SELECT id, operation_name, operation_number, status, NULL::text AS machine_name
 			FROM scheduled_operations
 			WHERE work_order_ref = ${input.workOrderRef}
 				AND organization_id = ${input.organizationId}
-				AND operation_number < ${input.operationNumber}
-				AND status != 'completed'
 			ORDER BY operation_number
-			LIMIT 1
-		`;
+		`) as unknown as Array<{
+			id: number;
+			operation_name: string;
+			operation_number: number;
+			status: string;
+			machine_name: string | null;
+		}>;
 
-		const blockingOperation = rows[0];
+		const routing = buildRoutingContext(
+			rows.map(
+				(row): RoutingOperation => ({
+					scheduledOperationId: row.id,
+					operationName: row.operation_name,
+					operationNumber: row.operation_number,
+					status: row.status,
+					machineName: row.machine_name,
+				}),
+			),
+			input.operationNumber,
+		);
+
+		const blockingOperation = routing.blockingUpstreamOperations[0];
 		if (!blockingOperation) {
 			return { isBlocked: false, blockingOperation: null };
 		}
@@ -42,8 +59,8 @@ export const getUpstreamChainStatus = defineTool({
 		return {
 			isBlocked: true,
 			blockingOperation: {
-				operation_name: blockingOperation.operation_name,
-				operation_number: blockingOperation.operation_number,
+				operation_name: blockingOperation.operationName,
+				operation_number: blockingOperation.operationNumber,
 				status: blockingOperation.status,
 			},
 		};

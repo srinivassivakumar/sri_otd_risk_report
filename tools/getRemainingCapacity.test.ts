@@ -6,9 +6,11 @@ import {
 	seedMachineUnavailability,
 } from "./fixtures/seed";
 import {
-	overlapMinutes,
 	computeShiftMinutesForDay,
+	computeWorkingMinutesForLocalDay,
 	getRemainingCapacity,
+	overlapMinutes,
+	zonedLocalDateTime,
 } from "./getRemainingCapacity.js";
 
 test("overlapMinutes returns full overlap when ranges are identical", () => {
@@ -97,6 +99,35 @@ test("computeShiftMinutesForDay respects window bounds", () => {
 	expect(result).toBe(120);
 });
 
+test("zonedLocalDateTime respects the factory calendar timezone", () => {
+	expect(zonedLocalDateTime("2026-07-06", "06:00:00", "Asia/Kolkata").toISOString()).toBe(
+		"2026-07-06T00:30:00.000Z",
+	);
+});
+
+test("working capacity merges overlapping shifts and subtracts global breaks once", () => {
+	const result = computeWorkingMinutesForLocalDay(
+		"2026-07-06",
+		"Asia/Kolkata",
+		new Date("2026-07-06T00:30:00.000Z"),
+		new Date("2026-07-06T11:00:00.000Z"),
+		[
+			{ id: 1, name: "First", start_local: "06:00:00", duration_minutes: 480 },
+			{ id: 2, name: "General", start_local: "09:00:00", duration_minutes: 450 },
+		],
+		new Map(),
+		[
+			{
+				id: 1,
+				name: "Food break",
+				start_time: "08:30:00",
+				duration_minutes: 30,
+			},
+		],
+	);
+	expect(result).toBe(600);
+});
+
 let orgId: number;
 let machineId: number;
 
@@ -106,6 +137,7 @@ async function truncateCapacityTables() {
 	await getDb().unsafe("TRUNCATE TABLE public.weekly_off_rules RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.holiday_calendars RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.shift_breaks RESTART IDENTITY CASCADE");
+	await getDb().unsafe("TRUNCATE TABLE public.breaks RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.shifts RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.machines RESTART IDENTITY CASCADE");
 	await getDb().unsafe("TRUNCATE TABLE public.organizations RESTART IDENTITY CASCADE");
