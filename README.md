@@ -86,17 +86,6 @@ the PostgreSQL values in `.env`, run organization 3 with:
 bun run run:otd-risk:agent --organization-id 3
 ```
 
-Use the isolated `.env.test` database profile with either form:
-
-```bash
-bun run run:otd-risk:agent --organization-id 3 --environment test
-OTD_ENV=test bun run run:otd-risk:agent --organization-id 3
-```
-
-The test profile uses `.env.test`. If that file retains the placeholder
-`OPENROUTER_API_KEY=test`, LLM mode uses the real key loaded from `.env` while
-keeping the test database settings.
-
 The launcher uses the database credentials from `.env`. Use `--output <path>` to override the default
 `output/otd-risk-org-<organizationId>.html` destination. You can instead set
 `OTD_ORGANIZATION_ID` and `OTD_OUTPUT_PATH` in `.env` and run:
