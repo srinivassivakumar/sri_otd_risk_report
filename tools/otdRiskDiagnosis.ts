@@ -132,12 +132,24 @@ export function classifyOtdRiskDiagnosis(input: {
 	const cause = claim("recorded_downtime");
 	const pace = claim("pace_gap");
 	const history = claim("historical_deviation");
+	const cycleElapsedGap = claim("cycle_elapsed_gap");
+	const repeatedMicroLoss = claim("repeated_micro_loss");
+	const telemetryProvenance = claim("telemetry_provenance");
+	const plannerLineage = claim("planner_lineage");
+	const scheduleAssumption = claim("schedule_assumption");
 	const routing = claim("routing_exposure");
 	const machine = claim("machine_contention");
 	const capacity = claim("capacity_shortfall");
-	const planningDependent = driving.cycleTimeSource === "estimated";
+	const planningDependent =
+		driving.cycleTimeSource === "estimated" ||
+		plannerLineage !== undefined ||
+		scheduleAssumption !== undefined;
 	const measuredExecution =
-		driving.cycleTimeSource === "observed" && (pace !== undefined || history !== undefined);
+		driving.cycleTimeSource === "observed" &&
+		(pace !== undefined ||
+			history !== undefined ||
+			cycleElapsedGap !== undefined ||
+			repeatedMicroLoss !== undefined);
 	const plannedFinishPassed =
 		new Date(driving.plannedFinishDate).getTime() <
 		new Date(
@@ -147,7 +159,8 @@ export function classifyOtdRiskDiagnosis(input: {
 		plannedFinishPassed &&
 		(planningDependent ||
 			driving.actualStartTime === null ||
-			(driving.quantityProduced === 0 && driving.currentCycleTimeMinutes === null));
+			(driving.quantityProduced === 0 && driving.currentCycleTimeMinutes === null) ||
+			telemetryProvenance !== undefined);
 	const confirmedRouting =
 		routing?.relationshipStrength === "direct" || routing?.relationshipStrength === "derived";
 	// Planned-window overlap alone is a warning, not a proven capacity conflict.
@@ -189,6 +202,24 @@ export function classifyOtdRiskDiagnosis(input: {
 			evidenceStrength: confidenceOrFallback(cause, "low"),
 			supportingClaimIds: [cause.claimId],
 		};
+	} else if (measuredExecution && repeatedMicroLoss) {
+		const microLossFinding = repeatedMicroLoss.label.replace(/[.!?]+$/, "");
+		finding = {
+			type: "measured_abnormality",
+			finding: `Operation ${driving.operationNumber} repeatedly loses a few minutes between completed parts: ${microLossFinding}.`,
+			whyItMatters: "These small gaps add up and reduce the time available to finish the order.",
+			evidenceStrength: confidenceOrFallback(repeatedMicroLoss, "moderate"),
+			supportingClaimIds: [repeatedMicroLoss.claimId],
+		};
+	} else if (measuredExecution && cycleElapsedGap) {
+		const cycleGapFinding = cycleElapsedGap.label.replace(/[.!?]+$/, "");
+		finding = {
+			type: "measured_abnormality",
+			finding: `Operation ${driving.operationNumber} takes longer from one completed part to the next than the machine cycle alone explains: ${cycleGapFinding}.`,
+			whyItMatters: "The order advances more slowly than the machine's cycle reading suggests.",
+			evidenceStrength: confidenceOrFallback(cycleElapsedGap, "moderate"),
+			supportingClaimIds: [cycleElapsedGap.claimId],
+		};
 	} else if (measuredExecution && historyPresentation && history) {
 		finding = {
 			type: "measured_abnormality",
@@ -210,9 +241,9 @@ export function classifyOtdRiskDiagnosis(input: {
 	} else if (visibilityGap) {
 		finding = {
 			type: "visibility_gap",
-			finding: `The schedule shows a major risk for Operation ${driving.operationNumber}, but live production evidence cannot confirm its actual pace.`,
+			finding: `Operation ${driving.operationNumber} is past plan and has no measured production cycle recorded yet.`,
 			whyItMatters:
-				"The warning may reflect real delay, missing execution reporting, stale operation status, or a planning assumption.",
+				"The finish estimate currently uses the planned cycle time until production records a measured cycle.",
 			evidenceStrength: "moderate",
 			supportingClaimIds: drivingClaims
 				.filter((candidate) =>
@@ -223,12 +254,23 @@ export function classifyOtdRiskDiagnosis(input: {
 	} else if (planningDependent) {
 		finding = {
 			type: "planning_dependency",
-			finding: `Operation ${driving.operationNumber}'s remaining duration depends on planned cycle time rather than measured execution.`,
-			whyItMatters:
-				"The schedule exposure is valid, but its size can change when observed production becomes available.",
+			finding: scheduleAssumption
+				? `Operation ${driving.operationNumber} is planned faster than the approved historical evidence supports: ${scheduleAssumption.label}.`
+				: plannerLineage
+					? `Operation ${driving.operationNumber} carries a recorded warning or manual change from its source plan.`
+					: `Operation ${driving.operationNumber} has no measured production cycle yet, so its remaining time is calculated from the planned cycle.`,
+			whyItMatters: scheduleAssumption
+				? "Part of the projected miss may come from an unrealistic planning assumption rather than execution loss alone."
+				: plannerLineage
+					? "The schedule exposure may have existed in the plan or changed during planning rather than being created only during execution."
+					: "The estimate will update automatically when measured production is recorded.",
 			evidenceStrength: "moderate",
 			supportingClaimIds: drivingClaims
-				.filter((candidate) => ["capacity_shortfall", "data_quality"].includes(candidate.type))
+				.filter((candidate) =>
+					["capacity_shortfall", "data_quality", "planner_lineage", "schedule_assumption"].includes(
+						candidate.type,
+					),
+				)
 				.map((candidate) => candidate.claimId),
 		};
 	} else if (routing) {
@@ -273,7 +315,13 @@ export function classifyOtdRiskDiagnosis(input: {
 		confidence: {
 			scheduleRisk: confidenceOrFallback(outcome, "moderate"),
 			performanceDiagnosis:
-				confidenceOrNone(history) !== "none" ? confidenceOrNone(history) : confidenceOrNone(pace),
+				confidenceOrNone(repeatedMicroLoss) !== "none"
+					? confidenceOrNone(repeatedMicroLoss)
+					: confidenceOrNone(cycleElapsedGap) !== "none"
+						? confidenceOrNone(cycleElapsedGap)
+						: confidenceOrNone(history) !== "none"
+							? confidenceOrNone(history)
+							: confidenceOrNone(pace),
 			routingImpact: confidenceOrNone(routing),
 			machineCapacityImpact: confidenceOrNone(machine),
 			rootCause: confidenceOrNone(cause),

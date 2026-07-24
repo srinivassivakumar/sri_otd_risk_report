@@ -99,7 +99,9 @@ test("returns progress for an operation with production runs and part events", a
 	expect(result.quantityProduced).toBe(50);
 	expect(result.actualDowntimeMinutes).toBe(15);
 	expect(result.actualStartTime).toBeString();
-	expect(result.avgCycleTimeSeconds).toBe(40);
+	expect(result.avgCycleTimeSeconds).toBe(35);
+	expect(result.cycleQuality.medianCycleTimeSeconds).toBe(35);
+	expect(result.cycleQuality.rawSampleCount).toBeGreaterThanOrEqual(20);
 });
 
 test("returns null cycle time for an operation with no assigned machine", async () => {

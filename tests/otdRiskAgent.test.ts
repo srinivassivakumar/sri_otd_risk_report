@@ -44,7 +44,9 @@ test("wires the work-order evidence agent with its tool and domain skills", asyn
 	expect(workflowSource).toContain(
 		"Return only one connected plain-text paragraph, normally three to six concise complete sentences",
 	);
-	expect(workflowSource).toContain("const promptEvidence = evidence.narrativeBrief");
+	expect(workflowSource).toContain(
+		"const { whyNow: _whyNow, ...promptEvidence } = evidence.narrativeBrief",
+	);
 	expect(workflowSource).toContain("Do not expose internal scheduled-operation IDs");
 	expect(workflowSource).toContain("evidenceComponentsUsed");
 	expect(workflowSource).not.toContain("parseNarrativeBatchResponse");

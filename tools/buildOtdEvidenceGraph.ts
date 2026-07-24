@@ -1,11 +1,11 @@
 import type { EvidencePanel } from "./generateOtdRiskHtml.js";
 import type { OtdRiskNarrativeEvidence } from "./generateOtdRiskReport.js";
+import { metricFormula } from "./otdMetricDefinitions.js";
 import {
 	classifyOtdRiskDiagnosis,
 	type OtdRiskDiagnosis,
 	type OtdRiskNature,
 } from "./otdRiskDiagnosis.js";
-import { metricFormula } from "./otdMetricDefinitions.js";
 import type { RelationshipEvidence } from "./relationshipEvidence.js";
 import { selectOtdSupervisorInsights } from "./selectOtdSupervisorInsights.js";
 
@@ -22,6 +22,18 @@ export type OtdEvidenceClaimType =
 	| "routing_exposure"
 	| "machine_contention"
 	| "recorded_downtime"
+	| "cycle_elapsed_gap"
+	| "telemetry_provenance"
+	| "planner_lineage"
+	| "flow_fragmentation"
+	| "repeated_micro_loss"
+	| "counterfactual_delay"
+	| "factory_ripple"
+	| "cross_work_order_pattern"
+	| "risk_acceleration"
+	| "probabilistic_finish"
+	| "schedule_assumption"
+	| "downtime_truth"
 	| "operational_signal"
 	| "work_order_lateness"
 	| "critical_path_driver"
@@ -92,6 +104,9 @@ export interface OtdSupervisorNarrativeBrief {
 	};
 	strongestEvidence: string | null;
 	consequence: string | null;
+	portfolioPattern: string | null;
+	relatedWorkOrderRefs: string[];
+	probabilisticOutlook: string | null;
 	importantDistinction: string;
 	rootCauseStatus: {
 		status: "established" | "not_established";
@@ -786,19 +801,414 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 		});
 	}
 
-	for (const relationship of evidence.rootCauseEvidence) {
-		const isSupportedCause =
-			relationship.evidenceLevel === "proven" || relationship.evidenceLevel === "recorded";
+	const counterfactual = evidence.workOrderImpact.counterfactualContributions?.find(
+		(item) => item.scheduledOperationId === evidence.scheduledOperationId,
+	);
+	if (
+		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
+		counterfactual &&
+		counterfactual.recoverableDelayHours > 0
+	) {
 		claims.push({
 			claimId: claimId(
 				evidence.workOrderRef,
 				evidence.scheduledOperationId,
-				isSupportedCause ? "recorded_downtime" : "operational_signal",
+				"counterfactual_delay",
+			),
+			type: "counterfactual_delay",
+			operationId: evidence.scheduledOperationId,
+			importance: 93,
+			relationshipStrength: "inferred",
+			claimConfidence: counterfactual.relationshipConfidence,
+			label: `restoring Operation ${evidence.operationNumber} to plan reduces projected lateness by about ${displayNumber(counterfactual.recoverableDelayHours)} hours`,
+			statementData: {
+				recoverableDelayHours: counterfactual.recoverableDelayHours,
+				operationNumber: evidence.operationNumber,
+				currentProjectedFinishDate: counterfactual.currentProjectedFinishDate,
+				restoredToPlanFinishDate: counterfactual.restoredToPlanFinishDate,
+			},
+			evidence: panel(
+				`about ${displayNumber(counterfactual.recoverableDelayHours)} hours of calculated schedule leverage`,
+				"This is the marginal work-order finish effect of the current driving operation.",
+				"Current projected work-order finish minus the projected finish after restoring only this operation to its planned finish.",
+				[
+					`operationNumber ${evidence.operationNumber}`,
+					`currentProjectedFinish ${counterfactual.currentProjectedFinishDate}`,
+					`restoredToPlanFinish ${counterfactual.restoredToPlanFinishDate}`,
+					`recoverableDelayHours ${counterfactual.recoverableDelayHours}`,
+				],
+				[
+					`scheduled_operations.id=${evidence.scheduledOperationId}`,
+					`scheduled_operations.work_order_ref=${evidence.workOrderRef}`,
+				],
+				{
+					entityType: "metric",
+					evidenceLevel: "inferred",
+					confidence: counterfactual.relationshipConfidence,
+					inferredFacts: ["Operation sequence is used as the fallback routing relationship."],
+					unsupportedConclusion:
+						"These hours are guaranteed to be recovered by a particular intervention.",
+					limitationReason:
+						"The value is a schedule counterfactual, not a validated recovery promise.",
+					missingRelationships: ["confirmed complete routing network"],
+				},
+			),
+		});
+	}
+
+	if (
+		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
+		evidence.factoryRipple &&
+		evidence.factoryRipple.totalExposedOperations > 0
+	) {
+		const ripple = evidence.factoryRipple;
+		claims.push({
+			claimId: claimId(evidence.workOrderRef, evidence.scheduledOperationId, "factory_ripple"),
+			type: "factory_ripple",
+			operationId: evidence.scheduledOperationId,
+			importance: 88,
+			relationshipStrength: "inferred",
+			claimConfidence: ripple.relationshipConfidence,
+			label: `${ripple.totalExposedOperations} other operations are exposed through routing or shared-machine windows`,
+			statementData: {
+				totalExposedOperations: ripple.totalExposedOperations,
+				downstreamScheduledOperationIds: ripple.downstreamScheduledOperationIds,
+				downstreamOperationNumbers: ripple.downstreamOperationNumbers,
+				sameMachineOperationIds: ripple.sameMachineOperationIds,
+				affectedWorkOrderRefs: ripple.affectedWorkOrderRefs,
+			},
+			evidence: panel(
+				`${ripple.totalExposedOperations} exposed operations`,
+				"Combines later routing steps with other open operations in overlapping windows on the assigned machine.",
+				"Count unique later routing operations and unique other operations with overlapping planned windows on the same machine.",
+				[
+					`downstream operations ${ripple.downstreamOperationNumbers.join(", ") || "none"}`,
+					`downstream scheduled-operation IDs ${ripple.downstreamScheduledOperationIds.join(", ") || "none"}`,
+					`same-machine operation IDs ${ripple.sameMachineOperationIds.join(", ") || "none"}`,
+					`other work orders ${ripple.affectedWorkOrderRefs.join(", ") || "none"}`,
+				],
+				[
+					`scheduled_operations.work_order_ref=${evidence.workOrderRef}`,
+					`scheduled_operations.assigned_machine_id=${evidence.machineContention?.machineId ?? "recorded assignment"}`,
+				],
+				{
+					entityType: "routing_step",
+					evidenceLevel: "inferred",
+					confidence: ripple.relationshipConfidence,
+					provenFacts: ["All listed operations are open scheduled-operation records."],
+					inferredFacts: [
+						"Operation-number order and overlapping planned windows indicate exposure.",
+					],
+					unsupportedConclusion:
+						"Every exposed operation is confirmed blocked or will become late.",
+					limitationReason:
+						"Routing order and shared planned windows do not prove dispatch readiness or physical blocking.",
+					missingRelationships: ["confirmed routing and dispatch dependencies"],
+				},
+			),
+		});
+	}
+
+	if (
+		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
+		evidence.crossWorkOrderPattern &&
+		(evidence.crossWorkOrderPattern.exactProcessPeers.length > 0 ||
+			evidence.crossWorkOrderPattern.sameOperationNumberPeers.length > 0)
+	) {
+		const pattern = evidence.crossWorkOrderPattern;
+		const exactRefs = pattern.exactProcessPeers.map((peer) => peer.workOrderRef);
+		const numberOnlyRefs = pattern.sameOperationNumberPeers.map((peer) => peer.workOrderRef);
+		const hasExactMatch = exactRefs.length > 0;
+		const comparisonPeer = pattern.exactProcessPeers[0];
+		const currentLateHours = evidence.workOrderImpact.projectedWorkOrderLateHours;
+		const lateDifference =
+			comparisonPeer?.projectedWorkOrderLateHours != null && currentLateHours != null
+				? Math.round(Math.abs(currentLateHours - comparisonPeer.projectedWorkOrderLateHours) * 10) /
+					10
+				: null;
+		const shortfallDifference =
+			comparisonPeer?.hoursShort != null && evidence.hoursShort != null
+				? Math.round(Math.abs(evidence.hoursShort - comparisonPeer.hoursShort) * 10) / 10
+				: null;
+		const comparisonDirection =
+			comparisonPeer?.projectedWorkOrderLateHours != null && currentLateHours != null
+				? currentLateHours > comparisonPeer.projectedWorkOrderLateHours
+					? "more hours"
+					: currentLateHours < comparisonPeer.projectedWorkOrderLateHours
+						? "fewer hours"
+						: "the same amount"
+				: null;
+		const comparisonLabel =
+			comparisonPeer && lateDifference != null && comparisonDirection
+				? comparisonDirection === "the same amount"
+					? "both work orders currently have the same projected lateness"
+					: `this work order has about ${displayNumber(lateDifference)} ${comparisonDirection} of projected lateness than work order ${comparisonPeer.workOrderRef}${
+							shortfallDifference != null
+								? `, while their remaining production shortfalls differ by only about ${displayNumber(shortfallDifference)} hour${shortfallDifference === 1 ? "" : "s"}${
+										lateDifference > shortfallDifference
+											? `; the ${displayNumber(lateDifference)}-hour difference between the work orders is much larger than the ${displayNumber(shortfallDifference)}-hour difference at this step, so the shared operation alone does not explain why one order is projected later than the other`
+											: ""
+									}`
+								: ""
+						}`
+				: null;
+		const exactLabel = hasExactMatch
+			? `the same ${evidence.operationName} step on ${evidence.machineName} is also the main concern in work order${exactRefs.length === 1 ? "" : "s"} ${exactRefs.join(", ")}${
+					comparisonLabel ? `; ${comparisonLabel}` : ""
+				}`
+			: null;
+		const numberOnlyLabel =
+			numberOnlyRefs.length > 0
+				? `operation ${evidence.operationNumber} is also the main concern in work order${numberOnlyRefs.length === 1 ? "" : "s"} ${numberOnlyRefs.join(", ")}, but those records describe different parts, processes, or machines`
+				: null;
+		const label = [exactLabel, numberOnlyLabel].filter(Boolean).join(". ");
+		claims.push({
+			claimId: claimId(
+				evidence.workOrderRef,
+				evidence.scheduledOperationId,
+				"cross_work_order_pattern",
+			),
+			type: "cross_work_order_pattern",
+			operationId: evidence.scheduledOperationId,
+			importance: hasExactMatch ? 94 : 92,
+			relationshipStrength: hasExactMatch ? "direct" : "correlated",
+			claimConfidence: hasExactMatch ? "high" : "low",
+			label,
+			statementData: {
+				exactPeerWorkOrderRefs: exactRefs,
+				sameNumberPeerWorkOrderRefs: numberOnlyRefs,
+				operationNumber: evidence.operationNumber,
+				operationName: evidence.operationName,
+				machineName: evidence.machineName,
+				partNo: evidence.partNo,
+				currentProjectedLateHours: currentLateHours,
+				comparisonPeerProjectedLateHours: comparisonPeer?.projectedWorkOrderLateHours ?? null,
+				projectedLateDifferenceHours: lateDifference,
+				currentHoursShort: evidence.hoursShort,
+				comparisonPeerHoursShort: comparisonPeer?.hoursShort ?? null,
+				shortfallDifferenceHours: shortfallDifference,
+			},
+			evidence: panel(
+				hasExactMatch ? "Repeated process risk across work orders" : "Repeated route number",
+				hasExactMatch
+					? `The same part, operation, and machine combination is the main schedule concern in ${exactRefs.length + 1} work orders in this report.`
+					: `The number ${evidence.operationNumber} appears as the main concern in other work orders, but operation numbers are reused in different routings.`,
+				hasExactMatch
+					? "Match driving operations by exact part number, operation number, operation name, and assigned machine."
+					: "Match driving operations by operation number, then keep different part, operation-name, or machine combinations separate.",
+				[
+					`current work order ${evidence.workOrderRef}`,
+					`exact matching work orders ${exactRefs.join(", ") || "none"}`,
+					`same-number-only work orders ${numberOnlyRefs.join(", ") || "none"}`,
+				],
+				[
+					`scheduled_operations.id=${evidence.scheduledOperationId}`,
+					...pattern.exactProcessPeers.map(
+						(peer) => `scheduled_operations.id=${peer.scheduledOperationId}`,
+					),
+					...pattern.sameOperationNumberPeers.map(
+						(peer) => `scheduled_operations.id=${peer.scheduledOperationId}`,
+					),
+				],
+				{
+					entityType: "cause_or_signal",
+					evidenceLevel: hasExactMatch ? "proven" : "correlated",
+					confidence: hasExactMatch ? "high" : "low",
+					provenFacts: hasExactMatch
+						? [
+								`The listed driving operations share part ${evidence.partNo}, operation ${evidence.operationNumber} ${evidence.operationName}, and machine ${evidence.machineName}.`,
+							]
+						: [
+								`The listed driving operations share operation number ${evidence.operationNumber} only.`,
+							],
+					unsupportedConclusion: hasExactMatch
+						? "The repeated process identity proves one common physical root cause."
+						: "The reused operation number proves the work orders share one process problem.",
+					limitationReason: hasExactMatch
+						? "The repeated process location is proven, but a common physical cause still requires linked event evidence."
+						: "Operation numbers are route positions and can describe different work, parts, and machines.",
+					missingRelationships: hasExactMatch ? ["shared process pattern to physical cause"] : [],
+				},
+			),
+		});
+	}
+
+	if (
+		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
+		evidence.riskAcceleration &&
+		Math.abs(evidence.riskAcceleration.changeHours) >= 0.25
+	) {
+		const acceleration = evidence.riskAcceleration;
+		claims.push({
+			claimId: claimId(evidence.workOrderRef, evidence.scheduledOperationId, "risk_acceleration"),
+			type: "risk_acceleration",
+			operationId: evidence.scheduledOperationId,
+			importance: acceleration.direction === "worsening" ? 95 : 72,
+			relationshipStrength: "derived",
+			claimConfidence: acceleration.confidence,
+			label:
+				acceleration.direction === "worsening"
+					? `projected lateness worsened by ${displayNumber(acceleration.changeHours)} hours since the previous report`
+					: `projected lateness improved by ${displayNumber(Math.abs(acceleration.changeHours))} hours since the previous report`,
+			statementData: {
+				changeHours: acceleration.changeHours,
+				elapsedHours: acceleration.elapsedHours,
+				changePerElapsedHour: acceleration.changePerElapsedHour,
+				direction: acceleration.direction,
+			},
+			evidence: panel(
+				`${acceleration.direction} by ${displayNumber(Math.abs(acceleration.changeHours))} hours`,
+				"Compares the current work-order projection with the most recent stored report snapshot.",
+				"(Current projected late hours - previous projected late hours) / elapsed clock hours.",
+				[
+					`previousLateHours ${acceleration.previousLateHours}`,
+					`currentLateHours ${acceleration.currentLateHours}`,
+					`elapsedHours ${acceleration.elapsedHours}`,
+					`changePerElapsedHour ${acceleration.changePerElapsedHour}`,
+				],
+				[
+					`local OTD snapshot ${acceleration.previousSnapshotTime}`,
+					`current database snapshot ${acceleration.currentSnapshotTime}`,
+				],
+				{
+					entityType: "metric",
+					confidence: acceleration.confidence,
+				},
+			),
+		});
+	}
+
+	if (
+		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
+		evidence.probabilisticFinish
+	) {
+		const probability = evidence.probabilisticFinish;
+		claims.push({
+			claimId: claimId(
+				evidence.workOrderRef,
+				evidence.scheduledOperationId,
+				"probabilistic_finish",
+			),
+			type: "probabilistic_finish",
+			operationId: evidence.scheduledOperationId,
+			importance: 87,
+			relationshipStrength: "inferred",
+			claimConfidence: probability.confidence,
+			label: `${probability.estimatedMissProbabilityPercent}% estimated chance of missing plan`,
+			statementData: {
+				estimatedMissProbabilityPercent: probability.estimatedMissProbabilityPercent,
+				optimisticFinishDate: probability.optimisticFinishDate,
+				mostLikelyFinishDate: probability.mostLikelyFinishDate,
+				pessimisticFinishDate: probability.pessimisticFinishDate,
+			},
+			evidence: panel(
+				`${probability.estimatedMissProbabilityPercent}% estimated miss chance`,
+				"Shows a finish range instead of presenting one precise finish date as certain.",
+				"Apply a triangular approximation to approved historical P25, median, and P75 cycle durations for the driving operation's remaining quantity.",
+				[
+					`optimisticFinish ${probability.optimisticFinishDate}`,
+					`mostLikelyFinish ${probability.mostLikelyFinishDate}`,
+					`pessimisticFinish ${probability.pessimisticFinishDate}`,
+					`method ${probability.method}`,
+				],
+				evidence.historicalComparison?.sourceRecords ?? [],
+				{
+					entityType: "metric",
+					confidence: probability.confidence,
+					evidenceLevel: "inferred",
+					inferredFacts: [
+						"The range reflects approved historical cycle variability for the driving operation.",
+					],
+					unsupportedConclusion:
+						"The probability includes every future downtime, material, quality, or maintenance event.",
+					limitationReason: probability.limitations.join(" "),
+					missingRelationships:
+						probability.confidence === "low" ? ["confirmed complete routing network"] : [],
+				},
+			),
+		});
+	}
+
+	if (evidence.scheduleAssumptionChallenge) {
+		const challenge = evidence.scheduleAssumptionChallenge;
+		claims.push({
+			claimId: claimId(evidence.workOrderRef, evidence.scheduledOperationId, "schedule_assumption"),
+			type: "schedule_assumption",
+			operationId: evidence.scheduledOperationId,
+			importance: 90,
+			relationshipStrength: "derived",
+			claimConfidence: challenge.confidence,
+			label: `the planned cycle is ${challenge.plannedCycleShorterThanMedianPercent}% shorter than the approved historical median`,
+			statementData: {
+				plannedCycleTimeMinutes: challenge.plannedCycleTimeMinutes,
+				historicalMedianCycleTimeMinutes: challenge.historicalMedianCycleTimeMinutes,
+				plannedCycleShorterThanMedianPercent: challenge.plannedCycleShorterThanMedianPercent,
+				sampleSize: challenge.sampleSize,
+			},
+			evidence: panel(
+				`planned cycle ${challenge.plannedCycleShorterThanMedianPercent}% shorter than history`,
+				"The scheduled cycle assumption is materially faster than comparable completed work.",
+				"(Historical median cycle - planned cycle) / historical median cycle × 100.",
+				[
+					`plannedCycleTimeMinutes ${challenge.plannedCycleTimeMinutes}`,
+					`historicalMedianCycleTimeMinutes ${challenge.historicalMedianCycleTimeMinutes}`,
+					`historicalPercentile25Minutes ${challenge.historicalPercentile25Minutes ?? "not available"}`,
+					`sampleSize ${challenge.sampleSize}`,
+				],
+				evidence.historicalComparison?.sourceRecords ?? [],
+				{
+					entityType: "cause_or_signal",
+					confidence: challenge.confidence,
+					evidenceLevel: "proven",
+					provenFacts: [
+						"The planned and historical values use approved cycle-duration definitions.",
+					],
+					unsupportedConclusion: "The planning assumption caused every hour of projected lateness.",
+					limitationReason:
+						"The comparison challenges plan realism but does not allocate the complete delay to planning.",
+					missingRelationships: [],
+				},
+			),
+		});
+	}
+
+	for (const relationship of evidence.rootCauseEvidence) {
+		const isSupportedCause = relationship.supportsCausalConclusion === true;
+		const relationshipClaimType: OtdEvidenceClaimType = isSupportedCause
+			? "recorded_downtime"
+			: relationship.claimType === "cycle_elapsed_gap"
+				? "cycle_elapsed_gap"
+				: relationship.claimType === "telemetry_provenance"
+					? "telemetry_provenance"
+					: relationship.claimType === "planner_lineage"
+						? "planner_lineage"
+						: relationship.claimType === "flow_fragmentation"
+							? "flow_fragmentation"
+							: relationship.claimType === "repeated_micro_loss"
+								? "repeated_micro_loss"
+								: relationship.claimType === "downtime_data_quality"
+									? "downtime_truth"
+									: "operational_signal";
+		const importanceByType: Partial<Record<OtdEvidenceClaimType, number>> = {
+			recorded_downtime: 89,
+			cycle_elapsed_gap: 86,
+			planner_lineage: 82,
+			telemetry_provenance: 74,
+			flow_fragmentation: 62,
+			repeated_micro_loss: 84,
+			downtime_truth: 66,
+			operational_signal: 32,
+		};
+		claims.push({
+			claimId: claimId(
+				evidence.workOrderRef,
+				evidence.scheduledOperationId,
+				relationshipClaimType,
 				`-${relationship.claimType}`,
 			),
-			type: isSupportedCause ? "recorded_downtime" : "operational_signal",
+			type: relationshipClaimType,
 			operationId: evidence.scheduledOperationId,
-			importance: isSupportedCause ? 89 : 32,
+			importance: importanceByType[relationshipClaimType] ?? 32,
 			relationshipStrength:
 				relationship.evidenceLevel === "proven"
 					? "direct"
@@ -863,6 +1273,26 @@ function joinOperationNumbers(numbers: number[]): string {
 	return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
 }
 
+function manufacturingStepDescription(operationName: string, partNo: string): string {
+	const normalized = operationName.trim().toUpperCase();
+	if (normalized.includes("TURN")) {
+		return `Shapes part ${partNo} by rotating it against a cutting tool.`;
+	}
+	if (normalized.includes("MILL")) {
+		return `Removes material from part ${partNo} with a rotating milling cutter.`;
+	}
+	if (normalized.includes("DRILL")) {
+		return `Creates or finishes holes in part ${partNo}.`;
+	}
+	if (normalized.includes("GRIND")) {
+		return `Finishes part ${partNo} to its required surface or size by grinding.`;
+	}
+	if (normalized.includes("INSPECT") || normalized.includes("QUALITY")) {
+		return `Checks part ${partNo} against its required quality measurements.`;
+	}
+	return `Performs the ${operationName.toLowerCase()} manufacturing step for part ${partNo}.`;
+}
+
 function buildNarrativeBrief(input: {
 	workOrderRef: string;
 	severity: "watch" | "at risk";
@@ -876,15 +1306,27 @@ function buildNarrativeBrief(input: {
 	const primary = claims.find((claim) =>
 		[
 			"recorded_downtime",
+			"repeated_micro_loss",
+			"cycle_elapsed_gap",
+			"schedule_assumption",
 			"pace_gap",
 			"capacity_shortfall",
 			"not_started",
 			"upstream_blocked",
 		].includes(claim.type),
 	);
-	const relationship = claims.find((claim) =>
-		["routing_exposure", "machine_contention"].includes(claim.type),
+	const relationships = claims.filter((claim) =>
+		[
+			"cross_work_order_pattern",
+			"counterfactual_delay",
+			"factory_ripple",
+			"routing_exposure",
+			"machine_contention",
+			"flow_fragmentation",
+		].includes(claim.type),
 	);
+	const acceleration = claims.find((claim) => claim.type === "risk_acceleration");
+	const probability = claims.find((claim) => claim.type === "probabilistic_finish");
 	const lateHours = workOrderLate?.statementData.projectedWorkOrderLateHours;
 	const workOrderOutcome =
 		typeof lateHours === "number"
@@ -894,17 +1336,27 @@ function buildNarrativeBrief(input: {
 		driving.workOrderImpact.delayBreakdown?.calculationTime ?? new Date().toISOString();
 	const plannedFinishPassed =
 		new Date(driving.plannedFinishDate).getTime() < new Date(calculationTime).getTime();
-	const whyNow = plannedFinishPassed
-		? `Why now: Operation ${driving.operationNumber} is already past its planned finish and is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`
-		: driving.notStarted
-			? `Why now: Operation ${driving.operationNumber} has passed its planned start without a recorded production start and is the main concern for this work order.`
-			: `Why now: Operation ${driving.operationNumber} is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`;
+	const whyNow =
+		acceleration?.statementData.direction === "worsening"
+			? `Why now: ${acceleration.label}.`
+			: plannedFinishPassed
+				? `Why now: Operation ${driving.operationNumber} is already past its planned finish and is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`
+				: driving.notStarted
+					? `Why now: Operation ${driving.operationNumber} has passed its planned start without a recorded production start and is the main concern for this work order.`
+					: `Why now: Operation ${driving.operationNumber} is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`;
 
 	let strongestEvidence: string | null = null;
 	if (primary?.type === "recorded_downtime") {
 		strongestEvidence = `Operation ${driving.operationNumber} on ${driving.machineName} has linked evidence that ${primary.label}.`;
+	} else if (primary?.type === "repeated_micro_loss") {
+		strongestEvidence = `${primary.label} The pattern is measured across sequential completed-part events.`;
+	} else if (primary?.type === "cycle_elapsed_gap") {
+		strongestEvidence =
+			"The difference is measured between sequential completed-part events and the controller-reported cycle.";
 	} else if (primary?.type === "pace_gap") {
 		strongestEvidence = `Its measured production pace is ${primary.label}.`;
+	} else if (primary?.type === "schedule_assumption") {
+		strongestEvidence = `${primary.label}. This separates plan realism from current execution performance.`;
 	} else if (primary?.type === "capacity_shortfall") {
 		const remainingVerb =
 			driving.cycleTimeSource === "estimated" ? "is estimated to still need" : "still needs";
@@ -919,42 +1371,115 @@ function buildNarrativeBrief(input: {
 	}
 
 	let consequence: string | null = null;
-	if (relationship?.type === "routing_exposure") {
-		const numbers = relationship.statementData.downstreamOperationNumbers as number[];
-		consequence = `${joinOperationNumbers(numbers)} ${
-			numbers.length === 1 ? "comes" : "come"
-		} next in the routing and may inherit this delay if Operation ${driving.operationNumber} does not finish.`;
-	} else if (relationship?.type === "machine_contention") {
-		const count = (relationship.statementData.overlappingOperationIds as number[]).length;
-		consequence = `${driving.machineName} also has ${count} other open operation${
-			count === 1 ? "" : "s"
-		} in overlapping planned windows, so shared capacity may add further schedule pressure.`;
+	let portfolioPattern: string | null = null;
+	let relatedWorkOrderRefs: string[] = [];
+	const portfolioRelationship = relationships.find(
+		(claim) => claim.type === "cross_work_order_pattern",
+	);
+	if (portfolioRelationship) {
+		portfolioPattern = `${portfolioRelationship.label}.`;
+		relatedWorkOrderRefs = [
+			...((portfolioRelationship.statementData.exactPeerWorkOrderRefs as string[] | undefined) ??
+				[]),
+			...((portfolioRelationship.statementData.sameNumberPeerWorkOrderRefs as
+				| string[]
+				| undefined) ?? []),
+		];
 	}
+	const consequenceParts = relationships
+		.filter((claim) => claim.type !== "cross_work_order_pattern")
+		.map((relationship) => {
+			if (relationship.type === "counterfactual_delay") {
+				const impactHours =
+					relationship.statementData.impactHours ??
+					relationship.statementData.recoverableDelayHours;
+				return typeof impactHours === "number"
+					? `The schedule calculation shows that if Operation ${driving.operationNumber} had finished on plan, this work order would be about ${displayNumber(impactHours)} hours less late.`
+					: `${relationship.label}, showing how much of the current work-order delay is tied to this operation in the schedule calculation.`;
+			}
+			if (relationship.type === "factory_ripple") {
+				return `${relationship.label}. Exposure combines the available routing order and overlapping planned machine windows.`;
+			}
+			if (relationship.type === "routing_exposure") {
+				const numbers = relationship.statementData.downstreamOperationNumbers as number[];
+				return `${joinOperationNumbers(numbers)} ${
+					numbers.length === 1 ? "comes" : "come"
+				} next in the routing and may inherit this delay if Operation ${driving.operationNumber} does not finish.`;
+			}
+			if (relationship.type === "machine_contention") {
+				const count = (relationship.statementData.overlappingOperationIds as number[]).length;
+				return `${driving.machineName} also has ${count} other open operation${
+					count === 1 ? "" : "s"
+				} in overlapping planned windows, so shared capacity may add further schedule pressure.`;
+			}
+			if (relationship.type === "flow_fragmentation") {
+				return `${relationship.label} This is a flow warning based on the recorded production pattern.`;
+			}
+			return null;
+		})
+		.filter((value): value is string => Boolean(value));
+	if (consequenceParts.length > 0) consequence = consequenceParts.join(" ");
 
 	const hasSupportedShopFloorCause = driving.rootCauseEvidence.some(
-		(item) => item.evidenceLevel === "proven" || item.evidenceLevel === "recorded",
+		(item) => item.supportsCausalConclusion === true,
+	);
+	const shortfallClaim = claims.find((claim) => claim.type === "capacity_shortfall");
+	const shortfallHours =
+		typeof shortfallClaim?.statementData.hoursShort === "number"
+			? shortfallClaim.statementData.hoursShort
+			: null;
+	const hasNoQuantity = driving.dataQualityIssues.some((issue) =>
+		/no produced quantity recorded/i.test(issue),
+	);
+	const excludedTimeLogIssues = driving.dataQualityIssues.filter((issue) =>
+		/(?:zero duration|stale and unclosed|exceed 24 hours|excluded from productive session totals)/i.test(
+			issue,
+		),
+	);
+	const readableTimeLogIssues = excludedTimeLogIssues.map((issue) =>
+		issue
+			.replace(/^1 production time logs have/i, "one production time log has")
+			.replace(/^1 production time logs appear/i, "one production time log appears")
+			.replace(/^1 production time logs exceed/i, "one production time log exceeds"),
 	);
 	let importantDistinction: string;
-	if (diagnosis.primaryRiskNature === "measured_execution") {
-		const performanceConfidence = diagnosis.confidence.performanceDiagnosis;
+	if (severity === "watch" && typeof lateHours === "number" && shortfallHours !== null) {
+		importantDistinction = `Watch describes the remaining ${displayNumber(shortfallHours)}-hour production shortfall, not the total work-order delay. The work order is still projected ${displayNumber(lateHours)} hours late because its planned completion has already passed.`;
+	} else if (diagnosis.primaryRiskNature === "measured_execution") {
 		const routingConfidence = diagnosis.confidence.routingImpact;
-		importantDistinction =
-			routingConfidence === "none"
-				? `The measured slowdown has ${performanceConfidence} confidence; no complete downstream effect is claimed.`
-				: `The measured slowdown has ${performanceConfidence} confidence, while the downstream routing effect has ${routingConfidence} confidence.`;
+		const planChallenge = claims.find((claim) => claim.type === "schedule_assumption");
+		importantDistinction = planChallenge
+			? `Recorded production shows the slowdown, and the schedule also assumes ${planChallenge.label}.`
+			: routingConfidence === "none"
+				? "Recorded production directly shows the slowdown at this operation."
+				: "Recorded production proves the slowdown at this operation. Any effect on later operations is projected from their order in the routing.";
+	} else if (
+		diagnosis.primaryRiskNature === "execution_visibility" &&
+		typeof lateHours === "number" &&
+		shortfallHours !== null
+	) {
+		const evidenceGap = hasNoQuantity
+			? "No production quantity or measured cycle is recorded for this operation."
+			: readableTimeLogIssues.length > 0
+				? `Some production time records could not be used: ${readableTimeLogIssues
+						.slice(0, 2)
+						.join("; ")}.`
+				: "No measured production cycle is available for this operation.";
+		importantDistinction = `The ${displayNumber(lateHours)}-hour figure is the total projected delay against plan; the ${displayNumber(shortfallHours)}-hour figure is the estimated production still required. ${evidenceGap} The remaining-time estimate therefore uses the planned cycle time.`;
 	} else if (diagnosis.primaryRiskNature === "execution_visibility") {
 		importantDistinction =
-			"The projected work-order delay is therefore a planning-based warning, not measured proof of poor production performance.";
+			"No measured production cycle is available yet, so this finish estimate currently uses the planned cycle time.";
 	} else if (diagnosis.primaryRiskNature === "planning_assumption") {
 		importantDistinction =
-			"The projected delay depends on planned cycle time and may change when observed production becomes available.";
+			"The finish estimate currently uses the planned cycle time and will update when measured production is recorded.";
 	} else if (diagnosis.primaryRiskNature === "proven_cause") {
-		importantDistinction = `The linked cause evidence has ${diagnosis.confidence.rootCause} confidence.`;
+		importantDistinction =
+			"The shop-floor event is directly linked to this operation's production record.";
 	} else {
 		importantDistinction =
 			driving.cycleTimeSource === "observed"
-				? "The remaining production time is supported by observed execution, but the exact work-order delay and downstream effect remain less certain because the routing order is inferred."
-				: `The schedule exposure has ${diagnosis.confidence.scheduleRisk} confidence, while the routing effect has ${diagnosis.confidence.routingImpact} confidence.`;
+				? "The remaining production time uses recorded execution; later-operation effects use the available routing order."
+				: "The remaining production time currently uses the planned cycle because no measured cycle is available.";
 	}
 	return {
 		workOrderRef,
@@ -981,6 +1506,9 @@ function buildNarrativeBrief(input: {
 		},
 		strongestEvidence,
 		consequence,
+		portfolioPattern,
+		relatedWorkOrderRefs,
+		probabilisticOutlook: probability ? `${probability.label}.` : null,
 		importantDistinction,
 		rootCauseStatus: {
 			status: hasSupportedShopFloorCause ? "established" : "not_established",
@@ -1004,6 +1532,12 @@ function buildNarrativeBrief(input: {
 					"pace_gap",
 					"capacity_shortfall",
 					"historical_deviation",
+					"cycle_elapsed_gap",
+					"repeated_micro_loss",
+					"counterfactual_delay",
+					"risk_acceleration",
+					"probabilistic_finish",
+					"schedule_assumption",
 					"machine_contention",
 				].includes(claim.type),
 			)
@@ -1016,14 +1550,19 @@ function buildNarrativeBrief(input: {
 }
 
 function deterministicNarrative(brief: OtdSupervisorNarrativeBrief): string {
-	const sentences = [
+	const narrative = [
 		brief.outcome.label,
 		`${brief.diagnosis.finding} ${brief.diagnosis.whyItMatters}`,
 		brief.strongestEvidence,
 		brief.consequence,
+		brief.portfolioPattern,
+		brief.probabilisticOutlook,
 		brief.importantDistinction,
-	];
-	return sentences.filter((sentence): sentence is string => sentence !== null).join(" ");
+	]
+		.filter((sentence): sentence is string => sentence !== null)
+		.join(" ");
+	const sentences = narrative.split(/(?<=[.!?])\s+(?=[A-Z])/u);
+	return sentences.slice(0, 6).join(" ").trim();
 }
 
 function buildEntityPanels(
@@ -1073,12 +1612,45 @@ function buildEntityPanels(
 				: "The exact downstream effect is not confirmed because complete predecessor relationships are unavailable.",
 		},
 	);
+	const workOrderOperationSources = operations.map(
+		(operation) => `scheduled_operations.id=${operation.scheduledOperationId}`,
+	);
+	const severityPanel = panel(
+		brief.severity === "watch" ? "Watch" : "At risk",
+		brief.severity === "watch"
+			? `Operation ${driving.operationNumber} has a projected shortfall above zero and no greater than two hours, with no decisive late-start or upstream-blocked flag.`
+			: `Operation ${driving.operationNumber} meets at least one at-risk rule.`,
+		brief.severity === "watch"
+			? "Watch = hoursShort > 0 and hoursShort <= 2, notStarted = false, upstreamBlocked = false, and upcomingUnavailabilityHours = 0. It becomes at risk if shortfall exceeds two hours, a decisive flag is present, or positive unavailability accompanies the shortfall."
+			: "At risk = notStarted is true, upstreamBlocked is true, hoursShort exceeds two hours, or positive upcoming unavailability accompanies a positive shortfall.",
+		[
+			`hoursShort ${driving.hoursShort ?? "not available"}`,
+			`notStarted ${driving.notStarted}`,
+			`upstreamBlocked ${driving.upstreamBlocked}`,
+			`upcomingUnavailabilityHours ${driving.upcomingUnavailabilityHours}`,
+		],
+		[`scheduled_operations.id=${driving.scheduledOperationId}`],
+		{
+			entityType: "cause_or_signal",
+			whatItDoes:
+				brief.severity === "watch"
+					? "Marks a small projected miss that needs attention but has not crossed an at-risk rule."
+					: "Marks a schedule condition that has crossed an at-risk rule.",
+			whyItMatters:
+				brief.severity === "watch"
+					? `The current shortfall is ${displayNumber(driving.hoursShort ?? 0)} hours; Watch applies because it is no more than 2 hours, the operation has started, its upstream route is not blocked, and no upcoming unavailable hours are recorded; it becomes At risk if the shortfall exceeds 2 hours or one of those decisive conditions changes.`
+					: `The recorded inputs place Operation ${driving.operationNumber} in the at-risk category.`,
+			currentState: brief.severity === "watch" ? "Watch now." : "At risk now.",
+			evidenceLevel: "proven",
+			confidence: "high",
+		},
+	);
 	const workOrderPanel = panel(
 		`Work order ${workOrderRef}`,
 		"This is the production order whose remaining routing determines the delivery projection.",
 		"Work-order identity is copied from the scheduled-operation routing records.",
 		[`part ${driving.partNo}`, `flagged operations ${operations.length}`],
-		[`scheduled_operations.work_order_ref=${workOrderRef}`],
+		workOrderOperationSources,
 		{
 			entityType: "work_order",
 			whatItDoes: `Production order for part ${driving.partNo}.`,
@@ -1095,6 +1667,7 @@ function buildEntityPanels(
 		"Part identity is copied from the scheduled operation.",
 		[`partNo ${driving.partNo}`, `workOrderRef ${workOrderRef}`],
 		[
+			...workOrderOperationSources,
 			`scheduled_operations.part_no=${driving.partNo}`,
 			`scheduled_operations.work_order_ref=${workOrderRef}`,
 		],
@@ -1108,6 +1681,50 @@ function buildEntityPanels(
 			} included in this work-order risk assessment.`,
 		},
 	);
+	const relatedWorkOrderPanels = [
+		...(driving.crossWorkOrderPattern?.exactProcessPeers ?? []).map((peer) =>
+			panel(
+				`Work order ${peer.workOrderRef}`,
+				"This work order has the same exact process location as the current main concern.",
+				"Match exact part number, operation number, operation name, and machine.",
+				[
+					`part ${peer.partNo}`,
+					`operation ${peer.operationNumber} ${peer.operationName}`,
+					`machine ${peer.machineName}`,
+				],
+				[`scheduled_operations.id=${peer.scheduledOperationId}`],
+				{
+					entityType: "work_order",
+					whatItDoes: `Produces part ${peer.partNo}.`,
+					whyItMatters: `Its main concern is the same Operation ${peer.operationNumber} ${peer.operationName} step on ${peer.machineName}, so the repeated process location is worth reviewing across both orders.`,
+					currentState: "Also flagged in this report.",
+					evidenceLevel: "proven",
+					confidence: "high",
+				},
+			),
+		),
+		...(driving.crossWorkOrderPattern?.sameOperationNumberPeers ?? []).map((peer) =>
+			panel(
+				`Work order ${peer.workOrderRef}`,
+				"This work order reuses the same operation number for different manufacturing work.",
+				"Match operation number, then compare part, operation name, and machine before treating it as a shared process.",
+				[
+					`part ${peer.partNo}`,
+					`operation ${peer.operationNumber} ${peer.operationName}`,
+					`machine ${peer.machineName}`,
+				],
+				[`scheduled_operations.id=${peer.scheduledOperationId}`],
+				{
+					entityType: "work_order",
+					whatItDoes: `Produces part ${peer.partNo}.`,
+					whyItMatters: `It also has Operation ${peer.operationNumber} as its main concern, but the different part, process, or machine means the shared number alone is not one common problem.`,
+					currentState: "Also flagged in this report.",
+					evidenceLevel: "proven",
+					confidence: "high",
+				},
+			),
+		),
+	];
 	const operationPanels = operations.map((operation) => {
 		const isDriving = operation.scheduledOperationId === driving.scheduledOperationId;
 		const downstream = operation.routing.openDownstreamOperations.map(
@@ -1150,12 +1767,14 @@ function buildEntityPanels(
 			],
 			{
 				entityType: "operation",
-				whatItDoes: `${operation.operationName} step for part ${operation.partNo}.`,
+				whatItDoes: manufacturingStepDescription(operation.operationName, operation.partNo),
 				whyItMatters: isDriving
-					? `It is the current main concern for work order ${workOrderRef}${
-							downstream.length > 0 ? `, with ${joinOperationNumbers(downstream)} following it` : ""
+					? `Restoring only this operation to its planned finish improves the calculated work-order finish by ${displayNumber(operation.workOrderImpact.drivingOperationImpactHours ?? 0)} hours, the largest improvement among its open operations${
+							downstream.length > 0
+								? `; ${joinOperationNumbers(downstream)} appears later in the route`
+								: ""
 						}.`
-					: `It is part of the remaining routing for work order ${workOrderRef}.`,
+					: `This open step contributes to the remaining route for work order ${workOrderRef}.`,
 				currentState,
 				evidenceLevel: isDriving || inferredIncoming ? "inferred" : "proven",
 				confidence: isDriving
@@ -1315,8 +1934,10 @@ function buildEntityPanels(
 		}),
 	);
 	return [
+		severityPanel,
 		mainConcernPanel,
 		workOrderPanel,
+		...relatedWorkOrderPanels,
 		partPanel,
 		...operationPanels,
 		...routingPanels,
@@ -1648,6 +2269,13 @@ export function buildOtdEvidenceGraph(
 				),
 			];
 			const entityPanels = buildEntityPanels(workOrderRef, driving, operations, narrativeBrief);
+			const exactMetricPanels = metricPanels.map((metricPanel) => ({
+				...metricPanel,
+				sourceRecords: [
+					`scheduled_operations.id=${driving.scheduledOperationId}`,
+					...metricPanel.sourceRecords,
+				],
+			}));
 
 			return {
 				workOrderRef,
@@ -1665,7 +2293,7 @@ export function buildOtdEvidenceGraph(
 				riskDiagnosis,
 				narrativeBrief,
 				deterministicNarrative: deterministicNarrative(narrativeBrief),
-				evidencePanels: [...entityPanels, ...metricPanels],
+				evidencePanels: [...entityPanels, ...exactMetricPanels],
 			};
 		})
 		.toSorted((a, b) => {

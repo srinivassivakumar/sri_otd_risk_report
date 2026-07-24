@@ -27,6 +27,14 @@ export function validateNarrative(
 ): string | null {
 	const value = explanation.trim();
 	if (!value) return "Narrative is empty.";
+	if (value.length > 2_500) return "Narrative exceeds the 2,500-character safety limit.";
+	if (
+		/\bsk-or-[A-Za-z0-9_-]+\b|\bAKIA[0-9A-Z]{16}\b|postgres(?:ql)?:\/\/[^\s]+|(?:PGPASSWORD|OPENROUTER_API_KEY)\s*=/i.test(
+			value,
+		)
+	) {
+		return "Narrative contains a credential or connection-secret pattern.";
+	}
 	if (/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
 		return "Narrative exposes a raw ISO timestamp instead of a supervisor-friendly date.";
 	}
@@ -95,8 +103,12 @@ export function validateNarrative(
 	const referencedWorkOrders = [...value.matchAll(/\bwork order\s+([a-zA-Z0-9_-]+)\b/gi)].map(
 		(match) => match[1] ?? "",
 	);
+	const allowedWorkOrderRefs = new Set([
+		evidence.workOrderRef,
+		...evidence.narrativeBrief.relatedWorkOrderRefs,
+	]);
 	for (const workOrderRef of referencedWorkOrders) {
-		if (/\d/.test(workOrderRef) && workOrderRef !== evidence.workOrderRef) {
+		if (/\d/.test(workOrderRef) && !allowedWorkOrderRefs.has(workOrderRef)) {
 			return `Narrative references unsupported work order ${workOrderRef}.`;
 		}
 	}
@@ -164,7 +176,7 @@ export function validateNarrative(
 	}
 	if (
 		diagnosis.primaryRiskNature === "execution_visibility" &&
-		!/\b(?:cannot|could not|unable to)\s+(?:yet\s+)?confirm\b|\bmissing (?:live |observed )?(?:production|execution|cycle)/i.test(
+		!/\b(?:cannot|could not|unable to)\s+(?:yet\s+)?confirm\b|\bmissing (?:live |observed )?(?:production|execution|cycle)|\bno\b[^.!?]{0,60}\bmeasured (?:production )?cycle\b|\bmeasured (?:production )?cycle (?:is|was) not recorded\b|\bproduction time records? could not be used\b/i.test(
 			value,
 		)
 	) {

@@ -1,6 +1,7 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
 import { getDb } from "../db/client.js";
+import type { CounterfactualDelayContribution } from "./buildAdvancedOtdInsights.js";
 import type { WorkOrderDelayBreakdown } from "./buildWorkOrderDelayBreakdown.js";
 
 export interface WorkOrderImpactOperation {
@@ -34,6 +35,7 @@ export interface WorkOrderImpact {
 	relationshipStrength?: "inferred" | "none";
 	projectedOperations?: WorkOrderProjectedOperation[];
 	delayBreakdown?: WorkOrderDelayBreakdown | null;
+	counterfactualContributions?: CounterfactualDelayContribution[];
 }
 
 function roundToTwoDecimals(value: number): number {
@@ -58,6 +60,7 @@ export function buildWorkOrderImpact(
 			relationshipStrength: "none",
 			projectedOperations: [],
 			delayBreakdown: null,
+			counterfactualContributions: [],
 		};
 	}
 
@@ -123,6 +126,8 @@ export function buildWorkOrderImpact(
 				Math.max(0, (currentProjection.finishMs - counterfactual.finishMs) / 3_600_000),
 			),
 			hoursShort: operation.hoursShort ?? 0,
+			currentProjectedFinishDate: new Date(currentProjection.finishMs).toISOString(),
+			restoredToPlanFinishDate: new Date(counterfactual.finishMs).toISOString(),
 		};
 	});
 	const drivingOperation = contributionByOperation.toSorted((a, b) => {
@@ -156,6 +161,14 @@ export function buildWorkOrderImpact(
 		relationshipStrength: "inferred",
 		projectedOperations: currentProjection.operations,
 		delayBreakdown: null,
+		counterfactualContributions: contributionByOperation.map((operation) => ({
+			scheduledOperationId: operation.scheduledOperationId,
+			operationNumber: operation.operationNumber,
+			currentProjectedFinishDate: operation.currentProjectedFinishDate,
+			restoredToPlanFinishDate: operation.restoredToPlanFinishDate,
+			recoverableDelayHours: operation.impactHours,
+			relationshipConfidence: "low",
+		})),
 	};
 }
 

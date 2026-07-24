@@ -69,6 +69,11 @@ export default defineWorkflow({
 			input: { organizationId: input.organizationId },
 		});
 		console.log("Tool used: prepareOtdEvidenceGraph");
+		if (prepared.dataSource) {
+			console.log(
+				`Verified data source: ${prepared.dataSource.configuredHost}/${prepared.dataSource.database}; organization ${prepared.dataSource.organizationId} — ${prepared.dataSource.organizationName}; user ${prepared.dataSource.user}; read-only repeatable-read snapshot ${prepared.dataSource.snapshotTime}`,
+			);
+		}
 		console.log("Skill policy applied: otd-risk-assessment");
 		console.log("Skill policy applied: otd-risk-narrative");
 
@@ -78,24 +83,28 @@ export default defineWorkflow({
 		for (const [workOrderIndex, evidence] of workOrderEvidence.entries()) {
 			try {
 				const session = await harness.session(`work-order-${evidence.workOrderRef}`);
-				const promptEvidence = evidence.narrativeBrief;
+				const { whyNow: _whyNow, ...promptEvidence } = evidence.narrativeBrief;
 				const response = await session.prompt(
 					[
 						"Write one clear shop-floor explanation for this at-risk work order using only the approved supervisor brief.",
-						"Return only one connected plain-text paragraph, normally three to six concise complete sentences.",
+						"Return only one connected plain-text paragraph, normally three to six concise complete sentences in plain shop-floor English.",
+						"Use this information order: delivery effect; the driving operation and concrete evidence; the effect on the rest of this work order; then the data basis or important distinction.",
 						"Do not return JSON, headings, labels, markdown, analysis, or commentary.",
-						"Lead with the supplied primary risk diagnosis and make the supplied non-obvious finding clear.",
-						"Express the diagnosis as a natural sentence; do not start with or repeat its display label as a heading.",
+						"Explain the issue directly without naming internal diagnosis categories such as routing exposure, measured execution, planning-assumption risk, or execution visibility.",
 						"Explain the strongest supplied evidence, then the supplied operational consequence when it adds distinct information.",
-						"End with the supplied important distinction so the supervisor knows which conclusion is reliable and which is uncertain.",
+						"Use the supplied data-basis sentence to say whether the calculation uses recorded production or planned cycle time.",
 						"Preserve the brief's presentation-ready labels and values exactly.",
 						"Do not expose internal scheduled-operation IDs, raw ISO timestamps, formulas, remaining quantities, rates, sample sizes, or low-level calculation inputs.",
 						"Use no more than four decision-relevant metrics in the paragraph.",
 						"Describe inferred relationships cautiously, exactly as stated in the brief.",
 						"Use longer or shorter for cycle duration, and slower, faster, or below pace for production rate.",
 						"Say estimated whenever the brief marks remaining duration as estimated.",
-						"Preserve claim-specific confidence differences without using a generic confidence disclaimer.",
-						"Keep confidence language in the closing distinction instead of inserting it into the main outcome sentence.",
+						"Do not display confidence grades in the paragraph.",
+						"First explain this work order's own problem, evidence, and operational effect.",
+						"Portfolio comparisons are optional supporting context only; never let them replace this work order's driver or downstream effect.",
+						"If portfolioPattern is null, do not compare this work order with another work order.",
+						"Do not use the phrases main concern, largest calculated effect, or creates the largest effect.",
+						"When portfolioPattern adds a useful repeated-process warning, mention it in no more than one final sentence; a reused operation number alone is not proof of one shared cause.",
 						"Do not add an unknown-cause sentence unless rootCauseStatus.visibleInParagraph is true and it materially changes interpretation.",
 						"Do not repeat lateness, expired dates, or the same shortfall merely to reach a sentence count.",
 						"Do not recommend actions.",
@@ -144,6 +153,7 @@ export default defineWorkflow({
 			narrativeSource: "llm with validated fallback" as const,
 			llmNarratives: applied.llmNarratives,
 			fallbackNarratives: applied.fallbackNarratives,
+			dataSource: prepared.dataSource,
 		};
 		const htmlResult = await generateOtdRiskHtml.run({
 			input: {

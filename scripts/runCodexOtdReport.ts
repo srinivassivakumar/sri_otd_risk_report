@@ -19,7 +19,8 @@ function readOption(args: string[], name: string): string | undefined {
 function compactEvidence(
 	evidence: Awaited<ReturnType<typeof prepareOrganizationRiskReport>>["workOrderEvidence"][number],
 ) {
-	return evidence.narrativeBrief;
+	const { whyNow: _whyNow, ...supervisorBrief } = evidence.narrativeBrief;
+	return supervisorBrief;
 }
 
 const responseSchema = {
@@ -65,6 +66,11 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 		workOrderLimit: sampleWorkOrders > 0 ? sampleWorkOrders : undefined,
 		workOrderRefs: workOrderRefs.length > 0 ? workOrderRefs : undefined,
 	});
+	if (prepared.dataSource) {
+		console.log(
+			`Verified data source: ${prepared.dataSource.configuredHost}/${prepared.dataSource.database}; organization ${prepared.dataSource.organizationId} — ${prepared.dataSource.organizationName}; user ${prepared.dataSource.user}; read-only repeatable-read snapshot ${prepared.dataSource.snapshotTime}`,
+		);
+	}
 	if (workOrderRefs.length > 0) {
 		const found = new Set(prepared.workOrderEvidence.map((evidence) => evidence.workOrderRef));
 		const missing = workOrderRefs.filter((workOrderRef) => !found.has(workOrderRef));
@@ -79,19 +85,24 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 		"You are writing a manufacturing OTD risk report for an experienced factory supervisor.",
 		"Trusted TypeScript tools have already calculated and classified all values and relationships.",
 		"For each supplied work order, write one connected shop-floor paragraph.",
-		"Use one connected paragraph of three to six concise sentences. Lead with the supplied diagnosis and non-obvious finding, then explain the strongest evidence and one distinct consequence when supplied.",
-		"Express the diagnosis as a natural sentence; do not start with or repeat its display label as a heading.",
+		"Use one connected paragraph of three to six short sentences in plain shop-floor English.",
+		"Use this information order: delivery effect; the driving operation and concrete evidence; the effect on the rest of this work order; then the data basis or important distinction.",
+		"Explain the issue directly without naming internal diagnosis categories such as routing exposure, measured execution, planning-assumption risk, or execution visibility.",
 		"Use only the approved supervisor briefs and preserve their presentation-ready labels and values exactly.",
 		"Do not expose internal scheduled-operation IDs, raw ISO timestamps, formulas, remaining quantities, rates, sample sizes, or low-level calculation inputs.",
 		"Use no more than four decision-relevant metrics in each paragraph.",
 		"Use cautious wording for relationships marked inferred.",
 		"Use longer or shorter for cycle duration, and slower, faster, or below pace for production rate.",
 		"Say estimated whenever the brief marks remaining duration as estimated.",
-		"Preserve claim-specific confidence differences and close with the supplied important distinction.",
-		"Keep confidence language in the closing distinction instead of inserting it into the main outcome sentence.",
+		"Use the supplied data-basis sentence to explain whether the calculation uses recorded production or planned cycle time; do not display confidence grades in the paragraph.",
 		"Do not add a generic unknown-cause sentence. Mention root-cause uncertainty only when rootCauseStatus.visibleInParagraph is true and it changes interpretation.",
 		"Never invent a cause, value, relationship, recommendation, or recovery effect.",
 		"Do not repeat a fixed template. Make each paragraph reflect the evidence that is distinctive for that work order.",
+		"The paragraph must first explain this work order's own problem, evidence, and operational effect.",
+		"Portfolio comparisons are optional supporting context only. Never make another work order the main subject and never let a comparison replace this work order's driver or downstream effect.",
+		"If portfolioPattern is null, do not compare this work order with another work order.",
+		"Do not use the phrases main concern, largest calculated effect, or creates the largest effect.",
+		"When portfolioPattern is supplied and it adds a genuinely useful repeated-process warning, mention it in no more than one final sentence. Do not treat a reused operation number alone as proof of a shared cause.",
 		"Return one narrative for every supplied workOrderRef using the required response schema.",
 		`Approved supervisor briefs: ${JSON.stringify(promptEvidence)}`,
 	].join("\n");
@@ -182,6 +193,7 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 				narrativeSource: "llm with validated fallback",
 				llmNarratives: applied.llmNarratives,
 				fallbackNarratives: applied.fallbackNarratives,
+				dataSource: prepared.dataSource,
 			},
 			applied.workOrders,
 		);

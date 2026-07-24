@@ -111,6 +111,44 @@ test("missing observed cycle time falls back to the scheduled estimate", () => {
 	expect(result.hoursShort).toBe(5);
 });
 
+test("uses qualified historical cycle evidence before the scheduled estimate", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		avgCycleTimeSeconds: null,
+		historicalCycle: {
+			cycleTimeMinutes: 6,
+			sampleSize: 18,
+			completedOperationSampleSize: 4,
+			sourceRecords: ["part_events.scheduled_operation_id"],
+		},
+	});
+	expect(result.projectionCycleSource).toBe("historical");
+	expect(result.actualRate).toBe(10);
+	expect(result.historicalFallback?.sampleSize).toBe(18);
+	expect(result.provenance?.sourceRecords).toContain("part_events.scheduled_operation_id");
+});
+
+test("withholds projection when observed and historical cycles are absent and plan is unsafe", () => {
+	const result = calculateOperationRiskFeatures({
+		...healthyCalculationInput,
+		avgCycleTimeSeconds: null,
+		planValidation: {
+			status: "unit_uncertain",
+			projectionAllowedFromPlan: false,
+			plannedWindowHours: 14,
+			impliedLoadHours: 1_000,
+			checks: [],
+			sourceRecords: ["scheduled_operations.id=17"],
+			queryVersion: "operation-plan-values-v1",
+		},
+	});
+	expect(result.projectionCycleSource).toBe("unavailable");
+	expect(result.actualRate).toBeNull();
+	expect(result.projectedFinishDate).toBeNull();
+	expect(result.hoursShort).toBeNull();
+	expect(result.projectionBlockedReason).toContain("no validated observed or historical cycle");
+});
+
 test("sums only unavailability overlapping now through the deadline", () => {
 	const result = calculateOperationRiskFeatures({
 		...healthyCalculationInput,

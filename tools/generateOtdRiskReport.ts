@@ -1,7 +1,23 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
+import { hasActiveDatabaseSnapshot, withReadOnlySnapshot } from "../db/client.js";
+import { type OtdRiskSnapshot, readOtdRiskHistory } from "../state/otdRiskHistory.js";
 import { deterministicWorkOrderReports } from "./applyLlmWorkOrderNarratives.js";
 import { assessOperationRisks, type RiskAssessment } from "./assessOperationRisk.js";
+import {
+	buildFactoryRippleMap,
+	buildProbabilisticFinishWindow,
+	buildRiskAcceleration,
+	buildScheduleAssumptionChallenge,
+	type FactoryRippleMap,
+	type ProbabilisticFinishWindow,
+	type RiskAcceleration,
+	type ScheduleAssumptionChallenge,
+} from "./buildAdvancedOtdInsights.js";
+import {
+	buildCrossWorkOrderPatterns,
+	type CrossWorkOrderPattern,
+} from "./buildCrossWorkOrderPatterns.js";
 import { buildOperationRootCauseEvidence } from "./buildOperationRootCauseEvidence.js";
 import { buildOtdEvidenceGraph, type OtdWorkOrderEvidence } from "./buildOtdEvidenceGraph.js";
 import { buildWorkOrderDelayBreakdown } from "./buildWorkOrderDelayBreakdown.js";
@@ -11,6 +27,7 @@ import {
 	type OperationRiskFeatureBatch,
 	type OperationRiskFeatures,
 } from "./computeOperationRiskFeatures.js";
+import type { CycleValueQuality } from "./cycleValueQuality.js";
 import {
 	type EvidencePanel,
 	generateRiskHtml,
@@ -18,7 +35,11 @@ import {
 	type OtdRiskRunMetadata,
 	type OtdWorkOrderReport,
 } from "./generateOtdRiskHtml.js";
-import { type DowntimeCauseSignal, getDowntimeCauseSignals } from "./getDowntimeCauseSignals.js";
+import {
+	type DowntimeCauseSignal,
+	type DowntimeEvidenceResult,
+	getDowntimeCauseSignals,
+} from "./getDowntimeCauseSignals.js";
 import {
 	getHistoricalComparableRuns,
 	type HistoricalComparableRuns,
@@ -28,25 +49,46 @@ import {
 	type MachineContentionContext,
 } from "./getMachineContention.js";
 import { getOpenOperations } from "./getOpenOperations.js";
+import {
+	getOperationExecutionEvidence,
+	type OperationExecutionEvidence,
+} from "./getOperationExecutionEvidence.js";
 import type { CapacityCalendarEvidence } from "./getRemainingCapacity.js";
 import { buildRoutingContext, type RoutingContext } from "./getRoutingContext.js";
 import { buildWorkOrderImpact, type WorkOrderImpact } from "./getWorkOrderImpact.js";
 import type { RelationshipEvidence } from "./relationshipEvidence.js";
+import type { OperationPlanValidation } from "./validateOperationPlanValues.js";
+import { type DataSourceVerification, verifyLiveDataSource } from "./verifyDataSource.js";
 
 export const OTD_EVIDENCE_COMPONENTS = [
+	"verifyDataSource",
+	"validateOperationPlanValues",
 	"getOpenOperations",
 	"getOperationProgress",
+	"assessCycleValueQuality",
+	"classifyDurationRecord",
 	"getRemainingCapacity",
 	"getUpstreamChainStatus",
 	"getUpcomingUnavailability",
 	"assessOperationRisks",
 	"getHistoricalComparableRuns",
 	"getDowntimeCauseSignals",
+	"getOperationExecutionEvidence",
+	"summarizeCycleFlow",
+	"validateTelemetryProvenance",
 	"buildRoutingContext",
 	"buildMachineContentionContext",
 	"buildWorkOrderImpact",
 	"buildWorkOrderDelayBreakdown",
 	"buildOperationRootCauseEvidence",
+	"buildCounterfactualDelayContribution",
+	"buildFactoryRippleMap",
+	"buildCrossWorkOrderPatterns",
+	"buildRiskAcceleration",
+	"buildProbabilisticFinishWindow",
+	"buildScheduleAssumptionChallenge",
+	"detectRepeatedMicroLosses",
+	"classifyDowntimeTruthTier",
 	"classifyOtdRiskDiagnosis",
 	"selectOtdSupervisorInsights",
 	"buildSupervisorMetricPresentations",
@@ -86,7 +128,12 @@ export interface OtdRiskReportDependencies {
 		organizationId: number;
 		operation: ReportOpenOperation;
 		features: OperationRiskFeatures;
-	}): Promise<{ signals: DowntimeCauseSignal[] }>;
+	}): Promise<DowntimeEvidenceResult>;
+	getExecutionEvidence?(input: {
+		organizationId: number;
+		operation: ReportOpenOperation;
+	}): Promise<OperationExecutionEvidence>;
+	getRiskHistory?(organizationId: number): Promise<OtdRiskSnapshot[]>;
 }
 
 const defaultDependencies: OtdRiskReportDependencies = {
@@ -139,7 +186,7 @@ const defaultDependencies: OtdRiskReportDependencies = {
 		});
 	},
 	getDowntimeSignals: async ({ organizationId, operation }) => {
-		if (operation.assignedMachineId === null) return { signals: [] };
+		if (operation.assignedMachineId === null) return { signals: [], excludedEvents: null };
 		return getDowntimeCauseSignals.run({
 			input: {
 				organizationId,
@@ -148,6 +195,17 @@ const defaultDependencies: OtdRiskReportDependencies = {
 			},
 		});
 	},
+	getExecutionEvidence: async ({ organizationId, operation }) =>
+		getOperationExecutionEvidence.run({
+			input: {
+				organizationId,
+				scheduledOperationId: operation.id,
+				workOrderRef: operation.workOrderRef,
+				partNo: operation.partNo,
+				operationNumber: operation.operationNumber,
+			},
+		}),
+	getRiskHistory: readOtdRiskHistory,
 };
 
 async function mapWithConcurrency<T>(
@@ -197,6 +255,12 @@ export interface OtdRiskNarrativeEvidence {
 	hoursShort: number | null;
 	upcomingUnavailabilityHours: number;
 	cycleTimeSource: OperationRiskFeatures["cycleTimeSource"];
+	projectionCycleSource?: NonNullable<OperationRiskFeatures["projectionCycleSource"]>;
+	projectionBlockedReason?: string | null;
+	planValidation?: OperationPlanValidation;
+	cycleQuality?: CycleValueQuality;
+	provenance?: OperationRiskFeatures["provenance"];
+	metricProvenance?: OperationRiskFeatures["metricProvenance"];
 	targetQuantity: number;
 	quantityProduced: number;
 	actualStartTime: string | null;
@@ -224,10 +288,54 @@ export interface OtdRiskNarrativeEvidence {
 	workOrderImpact: WorkOrderImpact;
 	isEarliestRiskyOpenStep: boolean;
 	rootCauseEvidence: RelationshipEvidence[];
+	executionEvidence?: OperationExecutionEvidence | null;
+	factoryRipple?: FactoryRippleMap | null;
+	riskAcceleration?: RiskAcceleration | null;
+	probabilisticFinish?: ProbabilisticFinishWindow | null;
+	scheduleAssumptionChallenge?: ScheduleAssumptionChallenge | null;
+	crossWorkOrderPattern?: CrossWorkOrderPattern | null;
 }
 
 function buildEvidencePanels(evidence: OtdRiskNarrativeEvidence): EvidencePanel[] {
 	const panels: EvidencePanel[] = [];
+	if (evidence.planValidation && evidence.planValidation.status !== "valid") {
+		panels.push({
+			label: "planning values need verification",
+			entityType: "cause_or_signal",
+			why: "The raw plan contains a value combination that cannot safely support an unqualified projection.",
+			calculation:
+				"Validate target quantity, per-unit cycle, setup, assigned machine, planned window, and implied load without changing units.",
+			inputsUsed: [
+				`plan status ${evidence.planValidation.status}`,
+				`planned window ${evidence.planValidation.plannedWindowHours ?? "not available"} hours`,
+				`implied load ${evidence.planValidation.impliedLoadHours ?? "not available"} hours`,
+			],
+			sourceRecords: evidence.planValidation.sourceRecords,
+			currentState:
+				evidence.projectionCycleSource === "unavailable"
+					? "Plan-based projection withheld."
+					: `Projection uses ${evidence.projectionCycleSource} cycle evidence instead of the questionable planned value.`,
+			evidenceLevel: "recorded",
+			confidence: "high",
+		});
+	}
+	if (evidence.cycleQuality && evidence.cycleQuality.excludedSampleCount > 0) {
+		panels.push({
+			label: `${evidence.cycleQuality.excludedSampleCount} cycle samples excluded`,
+			entityType: "metric",
+			why: "These raw machine-cycle readings failed the conservative cycle-quality rules.",
+			calculation:
+				"Exclude sub-second, over-shift, and more-than-ten-times recent-median samples; use the median of retained STANDARD cycles.",
+			inputsUsed: [
+				`raw samples ${evidence.cycleQuality.rawSampleCount}`,
+				`accepted samples ${evidence.cycleQuality.acceptedSampleCount}`,
+				`quality status ${evidence.cycleQuality.status}`,
+			],
+			sourceRecords: [`part_events.scheduled_operation_id=${evidence.scheduledOperationId}`],
+			evidenceLevel: "proven",
+			confidence: "high",
+		});
+	}
 	if (evidence.routing.openDownstreamOperations.length > 0) {
 		panels.push({
 			label: `operations ${evidence.routing.openDownstreamOperations
@@ -328,7 +436,10 @@ function buildEvidencePanels(evidence: OtdRiskNarrativeEvidence): EvidencePanel[
 	}
 	for (const signal of evidence.downtimeSignals.filter((item) => item.lostHours > 0).slice(0, 2)) {
 		panels.push({
-			label: `${signal.label} added ${signal.lostHours} lost hour${signal.lostHours === 1 ? "" : "s"}`,
+			label:
+				signal.proofStrength === "recorded"
+					? `${signal.label} accounts for ${signal.lostHours} linked downtime hour${signal.lostHours === 1 ? "" : "s"}`
+					: `${signal.lostHours} stopped hour${signal.lostHours === 1 ? "" : "s"} recorded as ${signal.label}`,
 			why:
 				signal.proofStrength === "recorded"
 					? "This lost time is recorded against downtime events for the production run."
@@ -338,6 +449,8 @@ function buildEvidencePanels(evidence: OtdRiskNarrativeEvidence): EvidencePanel[
 				`eventCount ${signal.eventCount}`,
 				`lostHours ${signal.lostHours}`,
 				`source ${signal.source}`,
+				`captureSource ${signal.captureSource}`,
+				`attributionMethod ${signal.attributionMethod}`,
 			],
 			sourceRecords: signal.sourceRecords,
 		});
@@ -379,17 +492,24 @@ function buildEvidencePanels(evidence: OtdRiskNarrativeEvidence): EvidencePanel[
 	}
 	panels.push({
 		label:
-			evidence.cycleTimeSource === "observed" ? "Confidence is higher" : "Confidence is moderate",
+			evidence.projectionCycleSource === "observed"
+				? "Confidence is higher"
+				: evidence.projectionCycleSource === "unavailable"
+					? "Projection unavailable"
+					: "Confidence is moderate",
 		why:
-			evidence.cycleTimeSource === "observed"
-				? "The projection uses observed cycle-time data from production progress."
-				: "The projection falls back to scheduled estimates because observed cycle-time data was not available.",
-		calculation: "cycleTimeSource = observed when average cycle time exists; otherwise estimated.",
+			evidence.projectionCycleSource === "observed"
+				? "The projection uses the validated median of observed STANDARD cycle-time data."
+				: evidence.projectionCycleSource === "unavailable"
+					? (evidence.projectionBlockedReason ?? "No defensible cycle value is available.")
+					: "The projection falls back to a validated planned estimate because observed cycle-time data was not available.",
+		calculation:
+			"Cycle priority = validated observed cycle, then validated historical cycle, then validated planned cycle; otherwise withhold the projection.",
 		inputsUsed: [
 			`actualStartTime ${evidence.actualStartTime ?? "not available"}`,
-			`cycleTimeSource ${evidence.cycleTimeSource}`,
+			`cycleTimeSource ${evidence.projectionCycleSource}`,
 		],
-		sourceRecords: [
+		sourceRecords: evidence.provenance?.sourceRecords ?? [
 			`scheduled_operations.id=${evidence.scheduledOperationId}`,
 			`production_runs.scheduled_operation_id=${evidence.scheduledOperationId}`,
 		],
@@ -481,16 +601,21 @@ export interface PreparedOtdRiskReport {
 	narrativeEvidence: OtdRiskNarrativeEvidence[];
 	workOrderEvidence: OtdWorkOrderEvidence[];
 	workOrders: OtdWorkOrderReport[];
+	dataSource?: DataSourceVerification;
 }
 
-export async function prepareOrganizationRiskReport(
+async function prepareOrganizationRiskReportCore(
 	input: { organizationId: number; workOrderLimit?: number; workOrderRefs?: string[] },
-	dependencies: OtdRiskReportDependencies = defaultDependencies,
-	now = new Date(),
+	dependencies: OtdRiskReportDependencies,
+	now: Date,
+	dataSource?: DataSourceVerification,
 ): Promise<PreparedOtdRiskReport> {
+	const riskHistoryPromise =
+		dependencies.getRiskHistory?.(input.organizationId) ?? Promise.resolve([]);
 	const { operations: allOpenOperations } = await dependencies.getOpenOperations({
 		organizationId: input.organizationId,
 	});
+	const riskHistory = await riskHistoryPromise;
 	const selectedWorkOrders =
 		input.workOrderRefs && input.workOrderRefs.length > 0
 			? new Set(input.workOrderRefs)
@@ -577,9 +702,9 @@ export async function prepareOrganizationRiskReport(
 					const candidateFeatures = featuresById.get(candidate.scheduledOperationId);
 					const candidateOperation = operationsById.get(candidate.scheduledOperationId);
 					const cycleMinutes =
-						candidateFeatures?.currentCycleTimeMinutes ??
-						candidateOperation?.estimatedCycleTimeMinutes ??
-						0;
+						candidateFeatures?.projectionCycleSource === "unavailable"
+							? 0
+							: (candidateFeatures?.currentCycleTimeMinutes ?? 0);
 					const remainingQuantity =
 						candidateFeatures?.remainingQuantity ??
 						Math.max(
@@ -595,7 +720,11 @@ export async function prepareOrganizationRiskReport(
 						confirmedUnavailabilityHours: candidateFeatures?.upcomingUnavailabilityHours ?? 0,
 						unavailabilityIncludedInProjectedFinish: true,
 						relationshipConfidence:
-							candidateFeatures?.cycleTimeSource === "observed" ? "high" : "moderate",
+							candidateFeatures?.projectionCycleSource === "observed"
+								? "high"
+								: candidateFeatures?.projectionCycleSource === "historical"
+									? "moderate"
+									: "low",
 					};
 				}),
 			});
@@ -604,12 +733,13 @@ export async function prepareOrganizationRiskReport(
 	}
 
 	const historicalById = new Map<number, HistoricalComparableRuns | null>();
-	const downtimeById = new Map<number, DowntimeCauseSignal[]>();
+	const downtimeById = new Map<number, DowntimeEvidenceResult>();
+	const executionEvidenceById = new Map<number, OperationExecutionEvidence | null>();
 	await mapWithConcurrency(assessments, 6, async (assessment) => {
 		const operation = operationsById.get(assessment.scheduledOperationId);
 		const features = featuresById.get(assessment.scheduledOperationId);
 		if (!operation || !features) return;
-		const [historical, downtime] = await Promise.all([
+		const [historical, downtime, executionEvidence] = await Promise.all([
 			dependencies.getHistoricalComparison?.({
 				organizationId: input.organizationId,
 				operation,
@@ -619,10 +749,15 @@ export async function prepareOrganizationRiskReport(
 				organizationId: input.organizationId,
 				operation,
 				features,
-			}) ?? Promise.resolve({ signals: [] }),
+			}) ?? Promise.resolve({ signals: [], excludedEvents: null }),
+			dependencies.getExecutionEvidence?.({
+				organizationId: input.organizationId,
+				operation,
+			}) ?? Promise.resolve(null),
 		]);
 		historicalById.set(assessment.scheduledOperationId, historical);
-		downtimeById.set(assessment.scheduledOperationId, downtime.signals);
+		downtimeById.set(assessment.scheduledOperationId, downtime);
+		executionEvidenceById.set(assessment.scheduledOperationId, executionEvidence);
 	});
 
 	const narrativeEvidence = assessments.flatMap((assessment): OtdRiskNarrativeEvidence[] => {
@@ -655,7 +790,7 @@ export async function prepareOrganizationRiskReport(
 						currentScheduledOperationId: operation.id,
 						currentPlannedStartDate: operation.plannedStartDate,
 						currentPlannedFinishDate: operation.plannedFinishDate,
-						operations: operations
+						operations: allOpenOperations
 							.filter((candidate) => candidate.assignedMachineId === operation.assignedMachineId)
 							.map((candidate) => ({
 								scheduledOperationId: candidate.id,
@@ -672,16 +807,63 @@ export async function prepareOrganizationRiskReport(
 			const candidate = operationsById.get(candidateAssessment.scheduledOperationId);
 			return candidate?.workOrderRef === operation.workOrderRef ? [candidate.operationNumber] : [];
 		});
-		const downtimeSignals = downtimeById.get(assessment.scheduledOperationId) ?? [];
-		const rootCauseEvidence = buildOperationRootCauseEvidence({
-			scheduledOperationId: assessment.scheduledOperationId,
-			operationNumber: operation.operationNumber,
-			machineName: operation.machineName ?? `Machine ${assessment.machineId}`,
-			estimatedSetupTimeMinutes: operation.estimatedSetupTimeMinutes ?? null,
-			actualSetupDurationMinutes: features.setupDurationMinutes ?? 0,
-			reworkRecorded: operation.rework ?? false,
-			downtimeSignals,
+		const downtimeEvidence = downtimeById.get(assessment.scheduledOperationId) ?? {
+			signals: [],
+			excludedEvents: null,
+		};
+		const downtimeSignals = downtimeEvidence.signals;
+		const executionEvidence = executionEvidenceById.get(assessment.scheduledOperationId) ?? null;
+		const workOrderImpact =
+			workOrderImpactByRef.get(operation.workOrderRef) ??
+			buildWorkOrderImpact(operation.workOrderRef, []);
+		const factoryRipple = buildFactoryRippleMap({
+			drivingScheduledOperationId:
+				workOrderImpact.drivingScheduledOperationId ?? assessment.scheduledOperationId,
+			currentWorkOrderRef: operation.workOrderRef,
+			downstreamOperations: routing.openDownstreamOperations.map((candidate) => ({
+				scheduledOperationId: candidate.scheduledOperationId,
+				operationNumber: candidate.operationNumber,
+			})),
+			machineContention,
+			routingConfidence: routing.relationshipConfidence,
 		});
+		const riskAcceleration = buildRiskAcceleration({
+			workOrderRef: operation.workOrderRef,
+			currentSnapshotTime: now.toISOString(),
+			currentLateHours: workOrderImpact.projectedWorkOrderLateHours,
+			history: riskHistory,
+		});
+		const historicalComparison = historicalById.get(assessment.scheduledOperationId) ?? null;
+		const probabilisticFinish =
+			workOrderImpact.drivingScheduledOperationId === assessment.scheduledOperationId
+				? buildProbabilisticFinishWindow({
+						plannedFinishDate: workOrderImpact.plannedWorkOrderFinishDate,
+						projectedFinishDate: workOrderImpact.projectedWorkOrderFinishDate,
+						remainingQuantity:
+							features.remainingQuantity ??
+							Math.max(0, operation.targetQuantity - (features.quantityProduced ?? 0)),
+						selectedCycleTimeMinutes: features.currentCycleTimeMinutes ?? null,
+						historical: historicalComparison,
+						routingConfidence: routing.relationshipConfidence,
+					})
+				: null;
+		const scheduleAssumptionChallenge = buildScheduleAssumptionChallenge({
+			plannedCycleTimeMinutes: operation.estimatedCycleTimeMinutes,
+			historical: historicalComparison,
+		});
+		const rootCauseEvidence = [
+			...buildOperationRootCauseEvidence({
+				scheduledOperationId: assessment.scheduledOperationId,
+				operationNumber: operation.operationNumber,
+				machineName: operation.machineName ?? `Machine ${assessment.machineId}`,
+				estimatedSetupTimeMinutes: operation.estimatedSetupTimeMinutes ?? null,
+				actualSetupDurationMinutes: features.setupDurationMinutes ?? 0,
+				reworkRecorded: operation.rework ?? false,
+				downtimeSignals,
+				downtimeExclusion: downtimeEvidence.excludedEvents,
+			}),
+			...(executionEvidence?.relationshipEvidence ?? []),
+		];
 		return [
 			{
 				scheduledOperationId: assessment.scheduledOperationId,
@@ -696,6 +878,14 @@ export async function prepareOrganizationRiskReport(
 				hoursShort: features.hoursShort,
 				upcomingUnavailabilityHours: features.upcomingUnavailabilityHours,
 				cycleTimeSource: features.cycleTimeSource,
+				projectionCycleSource:
+					features.projectionCycleSource ??
+					(features.cycleTimeSource === "observed" ? "observed" : "planned"),
+				projectionBlockedReason: features.projectionBlockedReason ?? null,
+				planValidation: features.planValidation,
+				cycleQuality: features.cycleQuality,
+				provenance: features.provenance,
+				metricProvenance: features.metricProvenance,
 				targetQuantity: features.targetQuantity ?? operation.targetQuantity,
 				quantityProduced: features.quantityProduced ?? 0,
 				actualStartTime: features.actualStartTime ?? null,
@@ -720,18 +910,40 @@ export async function prepareOrganizationRiskReport(
 				dataQualityIssues: features.dataQualityIssues ?? [],
 				routing,
 				machineContention,
-				historicalComparison: historicalById.get(assessment.scheduledOperationId) ?? null,
+				historicalComparison,
 				downtimeSignals,
-				workOrderImpact:
-					workOrderImpactByRef.get(operation.workOrderRef) ??
-					buildWorkOrderImpact(operation.workOrderRef, []),
+				workOrderImpact,
 				isEarliestRiskyOpenStep:
 					Math.min(...riskyOperationNumbersInWorkOrder) === operation.operationNumber,
 				rootCauseEvidence,
+				executionEvidence,
+				factoryRipple,
+				riskAcceleration,
+				probabilisticFinish,
+				scheduleAssumptionChallenge,
 			},
 		];
 	});
 
+	const crossWorkOrderPatterns = buildCrossWorkOrderPatterns(
+		narrativeEvidence.map((evidence) => ({
+			workOrderRef: evidence.workOrderRef,
+			scheduledOperationId: evidence.scheduledOperationId,
+			operationNumber: evidence.operationNumber,
+			operationName: evidence.operationName,
+			machineName: evidence.machineName,
+			partNo: evidence.partNo,
+			projectedWorkOrderLateHours: evidence.workOrderImpact.projectedWorkOrderLateHours,
+			hoursShort: evidence.hoursShort,
+			notStarted: evidence.notStarted,
+			isWorkOrderDriver:
+				evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId,
+		})),
+	);
+	for (const evidence of narrativeEvidence) {
+		evidence.crossWorkOrderPattern =
+			crossWorkOrderPatterns.get(evidence.scheduledOperationId) ?? null;
+	}
 	const evidenceById = new Map(
 		narrativeEvidence.map((evidence) => [evidence.scheduledOperationId, evidence]),
 	);
@@ -758,21 +970,45 @@ export async function prepareOrganizationRiskReport(
 		narrativeEvidence,
 		workOrderEvidence,
 		workOrders,
+		dataSource,
 	};
+}
+
+export async function prepareOrganizationRiskReport(
+	input: { organizationId: number; workOrderLimit?: number; workOrderRefs?: string[] },
+	dependencies: OtdRiskReportDependencies = defaultDependencies,
+	now?: Date,
+): Promise<PreparedOtdRiskReport> {
+	if (dependencies === defaultDependencies && !hasActiveDatabaseSnapshot()) {
+		return withReadOnlySnapshot(async (snapshot) => {
+			const dataSource = await verifyLiveDataSource(input.organizationId);
+			return prepareOrganizationRiskReportCore(
+				input,
+				dependencies,
+				new Date(snapshot.snapshotTime),
+				dataSource,
+			);
+		});
+	}
+	return prepareOrganizationRiskReportCore(input, dependencies, now ?? new Date());
 }
 
 export async function generateOrganizationRiskReport(
 	input: { organizationId: number; outputPath?: string; metadata?: OtdRiskRunMetadata },
 	dependencies: OtdRiskReportDependencies = defaultDependencies,
-	now = new Date(),
+	now?: Date,
 ): Promise<OtdRiskReportResult> {
 	const prepared = await prepareOrganizationRiskReport(input, dependencies, now);
+	const metadata =
+		input.metadata && prepared.dataSource
+			? { ...input.metadata, dataSource: prepared.dataSource }
+			: input.metadata;
 
 	const htmlResult = await dependencies.writeHtml(
 		input.organizationId,
 		prepared.rows,
 		input.outputPath ?? `output/otd-risk-org-${input.organizationId}.html`,
-		input.metadata,
+		metadata,
 		prepared.workOrders,
 	);
 
@@ -786,7 +1022,7 @@ export async function generateOrganizationRiskReport(
 		errors: prepared.errors,
 		assessments: prepared.assessments,
 		...htmlResult,
-		metadata: input.metadata,
+		metadata,
 	};
 }
 
@@ -849,6 +1085,7 @@ export const prepareOtdRiskReport = defineTool({
 		narrativeEvidence: v.array(v.any()),
 		workOrderEvidence: v.array(v.any()),
 		workOrders: v.array(v.any()),
+		dataSource: v.optional(v.any()),
 	}),
 	async run({ input }) {
 		const { assessments: _assessments, ...prepared } = await prepareOrganizationRiskReport(input);

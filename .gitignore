@@ -28,6 +28,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .cache
 *.tsbuildinfo
 
+# Local OTD comparison history (runtime state, not source data)
+state/otd-risk-history-*.json
+
 # IntelliJ based IDEs
 .idea
 

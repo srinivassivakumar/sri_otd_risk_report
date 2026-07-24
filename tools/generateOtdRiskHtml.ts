@@ -2,7 +2,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
+import { commitOtdRiskSnapshot } from "../state/otdRiskHistory.js";
 import type { OtdRiskDiagnosis } from "./otdRiskDiagnosis.js";
+import type { DataSourceVerification } from "./verifyDataSource.js";
 
 export interface OtdRiskReportRow {
 	scheduledOperationId: number;
@@ -74,6 +76,7 @@ export interface OtdRiskRunMetadata {
 	narrativeSource?: "llm with validated fallback" | "deterministic";
 	llmNarratives?: number;
 	fallbackNarratives?: number;
+	dataSource?: DataSourceVerification;
 }
 
 const defaultRunMetadata: OtdRiskRunMetadata = {
@@ -108,6 +111,18 @@ function formatDate(iso: string | null): string {
 	return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+function formatSnapshotTime(iso: string, timezone: string): string {
+	return new Intl.DateTimeFormat("en-GB", {
+		timeZone: timezone,
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZoneName: "short",
+	}).format(new Date(iso));
+}
+
 function severityWeight(severity: "watch" | "at risk"): number {
 	return severity === "at risk" ? 1 : 0;
 }
@@ -135,27 +150,35 @@ function conciseItems(values: string[], maximum: number): string {
 	return values.slice(0, maximum).join("; ");
 }
 
-function relevantLimitation(panel: EvidencePanel): string | null {
-	let conclusion = panel.unsupportedConclusion ? firstSentence(panel.unsupportedConclusion) : "";
-	if (/^Any cause not listed as supported/i.test(conclusion)) {
-		conclusion = "A specific physical cause is not established.";
-	} else if (conclusion && !/^Cannot conclude/i.test(conclusion)) {
-		conclusion = `Cannot conclude that ${conclusion.charAt(0).toLowerCase()}${conclusion.slice(1)}`;
+function formatSourceRecord(record: string): string {
+	const idMatch = record.match(/^([a-zA-Z0-9_]+)\.id=(.+)$/);
+	if (idMatch) return `Table: ${idMatch[1]} | Row ID: ${idMatch[2]}`;
+	const lookupMatch = record.match(/^([a-zA-Z0-9_]+)\s+for\s+([a-zA-Z0-9_]+)=(.+)$/);
+	if (lookupMatch) {
+		return `Table: ${lookupMatch[1]} | Lookup column: ${lookupMatch[2]} | Lookup value: ${lookupMatch[3]}`;
 	}
-	let reason = panel.limitationReason ? firstSentence(panel.limitationReason) : "";
-	reason = reason.replace(
-		/^Confidence is (?:low|moderate|high) to /i,
-		"Evidence is insufficient to ",
-	);
-	if (conclusion && reason) return `${conclusion} ${reason}`;
-	if (reason) return reason;
-	if (conclusion) return conclusion;
-	const issue = panel.dataQualityIssues?.[0];
-	if (issue) return `This claim is limited because ${firstSentence(issue)}`;
-	const relationship = panel.missingRelationships?.[0];
-	if (relationship) return `This claim cannot be confirmed because ${relationship} is missing.`;
-	if (panel.warning) return firstSentence(panel.warning);
-	return null;
+	const fieldMatch = record.match(/^([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)=(.+)$/);
+	if (fieldMatch) {
+		return `Table: ${fieldMatch[1]} | Lookup column: ${fieldMatch[2]} | Lookup value: ${fieldMatch[3]}`;
+	}
+	const relationshipMatch = record.match(/^([a-zA-Z0-9_]+)(?:\.id=([^:]+))?:\s*(.+)$/);
+	if (relationshipMatch) {
+		return `Table: ${relationshipMatch[1]}${
+			relationshipMatch[2] ? ` | Row ID: ${relationshipMatch[2]}` : ""
+		} | Link: ${relationshipMatch[3]}`;
+	}
+	const fieldRelationshipMatch = record.match(/^([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+):\s*(.+)$/);
+	if (fieldRelationshipMatch) {
+		return `Table: ${fieldRelationshipMatch[1]} | Field: ${fieldRelationshipMatch[2]} | Link: ${fieldRelationshipMatch[3]}`;
+	}
+	const fieldsMatch = record.match(/^([a-zA-Z0-9_]+)\.\((.+)\)$/);
+	if (fieldsMatch) return `Table: ${fieldsMatch[1]} | Fields: ${fieldsMatch[2]}`;
+	return record;
+}
+
+function formatSourceRecords(records: string[]): string {
+	const databaseRecords = [...new Set(records)].filter((record) => !/^computed\b/i.test(record));
+	return databaseRecords.slice(0, 8).map(formatSourceRecord).join("\n");
 }
 
 function evidenceBasis(panel: EvidencePanel): string {
@@ -166,44 +189,39 @@ function evidenceBasis(panel: EvidencePanel): string {
 }
 
 function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(panel.label)): string {
-	const limitation = relevantLimitation(panel);
-	const sourceRecords = conciseItems(panel.sourceRecords, 3);
+	const sourceRecords = formatSourceRecords(panel.sourceRecords);
 	const sections: EvidenceSection[] =
 		panel.entityType === "metric" || panel.entityType === undefined
 			? [
 					["Why", firstSentence(panel.why)],
 					["Calculation", panel.calculation],
 					["Key inputs", conciseItems(panel.inputsUsed, 4)],
-					...(limitation ? ([["Limitation", limitation]] as EvidenceSection[]) : []),
-					["Source records", sourceRecords],
+					["Exact database location", sourceRecords],
 				]
 			: panel.entityType === "routing_step"
 				? [
 						["Relationship", firstSentence(panel.whatItDoes ?? panel.why)],
 						["Operational effect", firstSentence(panel.whyItMatters ?? panel.why)],
 						["Evidence used", evidenceBasis(panel)],
-						...(limitation ? ([["Limitation", limitation]] as EvidenceSection[]) : []),
-						["Source records", sourceRecords],
+						["Exact database location", sourceRecords],
 					]
 				: panel.entityType === "cause_or_signal" && !panel.whatItDoes
 					? [
 							["Signal detected", firstSentence(panel.currentState ?? panel.why)],
 							["Why it may matter", firstSentence(panel.whyItMatters ?? panel.why)],
 							["Evidence used", evidenceBasis(panel)],
-							...(limitation ? ([["Limitation", limitation]] as EvidenceSection[]) : []),
-							["Source records", sourceRecords],
+							["Exact database location", sourceRecords],
 						]
 					: [
-							["What it is / does", firstSentence(panel.whatItDoes ?? panel.why)],
-							["Why it matters here", firstSentence(panel.whyItMatters ?? panel.why)],
+							["What it does", firstSentence(panel.whatItDoes ?? panel.why)],
+							["Why this matters", firstSentence(panel.whyItMatters ?? panel.why)],
 							[
 								"Current state",
 								firstSentence(
 									panel.currentState ?? "No additional current-state evidence is available.",
 								),
 							],
-							...(limitation ? ([["Limitation", limitation]] as EvidenceSection[]) : []),
-							["Source records", sourceRecords],
+							["Exact database location", sourceRecords],
 						];
 	const evidenceLevelLabel =
 		panel.evidenceLevel === "proven" && panel.entityType === "metric"
@@ -213,13 +231,9 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 				: panel.evidenceLevel
 					? `${panel.evidenceLevel.charAt(0).toUpperCase()}${panel.evidenceLevel.slice(1)}`
 					: null;
-	const confidenceLabel = panel.confidence
-		? `${panel.confidence.charAt(0).toUpperCase()}${panel.confidence.slice(1)} confidence`
-		: null;
-	const badges =
-		evidenceLevelLabel || confidenceLabel
-			? `<span class="evidence-badges">${evidenceLevelLabel ? `<span class="evidence-badge evidence-badge-${escapeHtml(panel.evidenceLevel ?? "unclassified")}">${escapeHtml(evidenceLevelLabel)}</span>` : ""}${confidenceLabel ? `<span class="evidence-badge confidence-badge confidence-${escapeHtml(panel.confidence ?? "none")}">${escapeHtml(confidenceLabel)}</span>` : ""}</span>`
-			: "";
+	const badges = evidenceLevelLabel
+		? `<span class="evidence-badges"><span class="evidence-badge evidence-badge-${escapeHtml(panel.evidenceLevel ?? "unclassified")}">${escapeHtml(evidenceLevelLabel)}</span></span>`
+		: "";
 	const content = `${badges}${sections
 		.map(
 			([title, value]) =>
@@ -328,40 +342,6 @@ function renderEntityLabel(
 		: renderEvidencePanel(panel, escapeHtml(label));
 }
 
-function renderSupportingViews(
-	workOrder: OtdWorkOrderReport,
-	operations: OtdRiskReportRow[],
-): string {
-	const levels = workOrder.evidencePanels.reduce<Record<string, number>>((counts, panel) => {
-		const level = panel.evidenceLevel ?? "unclassified";
-		counts[level] = (counts[level] ?? 0) + 1;
-		return counts;
-	}, {});
-	const machines = [...new Set(operations.map((operation) => operation.machineName))];
-	const causePanels = workOrder.evidencePanels.filter(
-		(panel) => panel.entityType === "cause_or_signal" && panel.label !== "main concern",
-	);
-	const warnings = workOrder.evidencePanels.filter(
-		(panel) =>
-			panel.warning || panel.dataQualityIssues?.length || panel.missingRelationships?.length,
-	);
-	const levelSummary = ["proven", "recorded", "inferred", "correlated", "unavailable"]
-		.filter((level) => (levels[level] ?? 0) > 0)
-		.join(" · ");
-	return `
-      <details class="supporting-views">
-        <summary>Supporting evidence views</summary>
-        <div class="supporting-grid">
-          <span><strong>Exception board</strong>${escapeHtml(severityLabel(workOrder.severity))}</span>
-          <span><strong>Routing timeline</strong>Flagged open routing steps are listed below</span>
-          <span><strong>Machine pressure</strong>${escapeHtml(machines.join(", ") || "No assigned machine")}</span>
-          <span><strong>Cause and micro-loss evidence</strong>${causePanels.length > 0 ? "Checked domains are available in the main-concern evidence" : "No cause evidence is available"}</span>
-          <span><strong>Data quality and audit</strong>${warnings.length > 0 ? "Limitations and warnings are attached to their claims" : "No additional limitation was recorded"}</span>
-          <span><strong>Evidence levels</strong>${escapeHtml(levelSummary || "No classified evidence")}</span>
-        </div>
-      </details>`;
-}
-
 export function renderOperationRow(op: OtdRiskReportRow): string {
 	return `
         <tr class="row-${escapeHtml(op.severity.replaceAll(" ", "-"))}" data-severity="${escapeHtml(op.severity)}">
@@ -418,11 +398,6 @@ export function renderWorkOrderSection(
 		return (a.operationNumber ?? 0) - (b.operationNumber ?? 0);
 	});
 	const workOrderLabel = `Work order ${workOrder.workOrderRef}`;
-	const partLabel = `Part ${workOrder.partNo}`;
-	const driving = sorted.find(
-		(operation) => operation.scheduledOperationId === workOrder.drivingScheduledOperationId,
-	);
-	const drivingLabel = `Operation ${driving?.operationNumber ?? workOrder.drivingScheduledOperationId}`;
 	const projectedLate =
 		workOrder.projectedWorkOrderLateHours === null
 			? "Not available"
@@ -432,9 +407,8 @@ export function renderWorkOrderSection(
 			? projectedLate
 			: `about ${Number(workOrder.projectedWorkOrderLateHours.toFixed(1))} hours late`;
 	const latePanel = findPanel(workOrder.evidencePanels, "metric", lateEvidenceLabel);
-	const diagnosisPanel = workOrder.riskDiagnosis
-		? findPanel(workOrder.evidencePanels, "cause_or_signal", workOrder.riskDiagnosis.displayLabel)
-		: undefined;
+	const severityText = severityLabel(workOrder.severity);
+	const severityPanel = findPanel(workOrder.evidencePanels, "cause_or_signal", severityText);
 	const usedEvidenceLabels = new Set<string>();
 	const renderedWorkOrderLabel = renderEntityLabel(
 		workOrder.evidencePanels,
@@ -442,47 +416,15 @@ export function renderWorkOrderSection(
 		workOrderLabel,
 		usedEvidenceLabels,
 	);
-	const diagnosisBadge = workOrder.riskDiagnosis
-		? diagnosisPanel
-			? renderEvidenceOnce(
-					diagnosisPanel,
-					`<span class="diagnosis-badge">${escapeHtml(workOrder.riskDiagnosis.displayLabel)}</span>`,
-					usedEvidenceLabels,
-				)
-			: `<span class="diagnosis-badge">${escapeHtml(workOrder.riskDiagnosis.displayLabel)}</span>`
-		: "";
-	const renderedPartLabel = renderEntityLabel(
-		workOrder.evidencePanels,
-		"part",
-		partLabel,
-		usedEvidenceLabels,
-	);
-	const renderedDrivingLabel = renderEntityLabel(
-		workOrder.evidencePanels,
-		"operation",
-		drivingLabel,
-		usedEvidenceLabels,
-	);
+	const severityBadgeHtml = `<span class="severity-badge severity-${escapeHtml(
+		workOrder.severity.replaceAll(" ", "-"),
+	)}">${escapeHtml(severityText)}</span>`;
+	const renderedSeverity = severityPanel
+		? renderEvidenceOnce(severityPanel, severityBadgeHtml, usedEvidenceLabels)
+		: severityBadgeHtml;
 	const renderedProjectedLate = latePanel
 		? renderEvidenceOnce(latePanel, escapeHtml(projectedLate), usedEvidenceLabels)
 		: escapeHtml(projectedLate);
-	const whyNow = renderExplanation(
-		{
-			...sorted[0],
-			scheduledOperationId: workOrder.drivingScheduledOperationId,
-			machineId: sorted[0]?.machineId ?? 0,
-			machineName: sorted[0]?.machineName ?? "Unassigned",
-			severity: workOrder.severity,
-			explanation: workOrder.whyNow,
-			workOrderRef: workOrder.workOrderRef,
-			partNo: workOrder.partNo,
-			operationName: "Why this matters now",
-			plannedFinishDate: sorted[0]?.plannedFinishDate ?? "",
-			projectedFinishDate: workOrder.projectedWorkOrderFinishDate,
-			evidencePanels: workOrder.evidencePanels,
-		},
-		usedEvidenceLabels,
-	);
 	const summary = renderExplanation(
 		{
 			...sorted[0],
@@ -500,65 +442,21 @@ export function renderWorkOrderSection(
 		},
 		usedEvidenceLabels,
 	);
-	const operationCards = sorted
-		.map((operation) => {
-			const operationLabel = `Operation ${operation.operationNumber ?? operation.scheduledOperationId}`;
-			const machineLabel = operation.machineName;
-			return `
-          <article class="operation-card${operation.scheduledOperationId === workOrder.drivingScheduledOperationId ? " driving-operation" : ""}">
-            <div class="operation-card-header">
-              <strong>${renderEntityLabel(workOrder.evidencePanels, "operation", operationLabel, usedEvidenceLabels)}</strong>
-              <span>${escapeHtml(operation.operationName)} · ${renderEntityLabel(workOrder.evidencePanels, "machine", machineLabel, usedEvidenceLabels)}</span>
-              <span class="severity-badge severity-${escapeHtml(operation.severity.replaceAll(" ", "-"))}">${escapeHtml(severityLabel(operation.severity))}</span>
-            </div>
-            <div class="operation-card-dates">
-              <span>Planned finish: ${escapeHtml(formatDate(operation.plannedFinishDate))}</span>
-              <span>Projected finish: ${escapeHtml(formatDate(operation.projectedFinishDate))}</span>
-            </div>
-          </article>`;
-		})
-		.join("");
-	const confidenceLabels: Array<[string, string]> = workOrder.riskDiagnosis
-		? [
-				["Schedule risk", workOrder.riskDiagnosis.confidence.scheduleRisk],
-				["Measured performance", workOrder.riskDiagnosis.confidence.performanceDiagnosis],
-				["Routing effect", workOrder.riskDiagnosis.confidence.routingImpact],
-				["Machine capacity", workOrder.riskDiagnosis.confidence.machineCapacityImpact],
-				["Physical cause", workOrder.riskDiagnosis.confidence.rootCause],
-			]
-		: [];
-	const confidenceSummary = confidenceLabels
-		.filter(([, value]) => value !== "none")
-		.map(
-			([label, value]) =>
-				`<span class="claim-confidence"><strong>${escapeHtml(label)}</strong>${escapeHtml(`${value.charAt(0).toUpperCase()}${value.slice(1)}`)}</span>`,
-		)
-		.join("");
-
 	return `
     <section class="work-order-section" data-work-order="${escapeHtml(workOrder.workOrderRef)}">
       <div class="work-order-header">
         <div>
           <div class="work-order-title-line">
             <h2 class="work-order-name">${renderedWorkOrderLabel}</h2>
-            <span class="severity-badge severity-${escapeHtml(workOrder.severity.replaceAll(" ", "-"))}">${escapeHtml(severityLabel(workOrder.severity))}</span>
-            ${diagnosisBadge}
+            ${renderedSeverity}
           </div>
-          <p class="work-order-part">${renderedPartLabel} · main concern: ${renderedDrivingLabel}</p>
         </div>
         <div class="work-order-metrics">
           <span><strong>${renderedProjectedLate}</strong> projected late</span>
-          <span><strong>Claim-specific confidence</strong> is shown in each highlighted statement</span>
         </div>
       </div>
       <div class="work-order-summary">
-        <p class="why-now">${whyNow}</p>
         <p>${summary}</p>
-        ${confidenceSummary ? `<div class="claim-confidence-grid">${confidenceSummary}</div>` : ""}
-        <span class="narrative-source">${workOrder.explanationSource === "llm" ? "Explanation source: Validated LLM" : "Explanation source: Validated fallback"}</span>
-      </div>
-      ${renderSupportingViews(workOrder, sorted)}
-      <div class="operation-cards">${operationCards}
       </div>
     </section>`;
 }
@@ -604,6 +502,7 @@ export function renderHtml(
 		metadata.narrativeSource === "llm with validated fallback"
 			? `${metadata.llmNarratives ?? 0} LLM-authored, ${metadata.fallbackNarratives ?? 0} fallback`
 			: "Deterministic";
+	const dataSource = metadata.dataSource;
 
 	return `<!DOCTYPE html>
 <html lang="en">
@@ -631,28 +530,10 @@ export function renderHtml(
     .work-order-section { background: #fff; border: 1px solid #d8dde6; border-radius: 10px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); margin-bottom: 1.25rem; overflow: visible; }
     .work-order-header { align-items: flex-start; border-bottom: 1px solid #e4e7ec; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.25rem; }
     .work-order-title-line { align-items: center; display: flex; flex-wrap: wrap; gap: 0.65rem; }
-    .diagnosis-badge { background: #eef4ff; border: 1px solid #b2ccff; border-radius: 999px; color: #3538cd; font-size: 0.72rem; font-weight: 750; padding: 0.25rem 0.55rem; }
     .work-order-name { color: #0f172a; font-size: 1.1rem; }
-    .work-order-part { color: #667085; font-size: 0.84rem; margin-top: 0.3rem; }
     .work-order-metrics { align-items: flex-end; color: #475467; display: flex; flex-direction: column; font-size: 0.78rem; gap: 0.2rem; text-align: right; }
     .work-order-summary { background: #f8fafc; border-bottom: 1px solid #e4e7ec; padding: 1rem 1.25rem; }
     .work-order-summary p { font-size: 0.95rem; line-height: 1.65; }
-    .work-order-summary .why-now { border-left: 3px solid #f79009; color: #344054; font-size: 0.84rem; font-weight: 650; margin-bottom: 0.65rem; padding-left: 0.65rem; }
-    .claim-confidence-grid { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; }
-    .claim-confidence { background: #fff; border: 1px solid #d0d5dd; border-radius: 0.4rem; color: #475467; display: inline-flex; font-size: 0.72rem; gap: 0.35rem; padding: 0.3rem 0.45rem; }
-    .claim-confidence strong { color: #344054; }
-    .narrative-source { color: #667085; display: inline-block; font-size: 0.7rem; margin-top: 0.5rem; text-transform: uppercase; }
-    .supporting-views { border-bottom: 1px solid #e4e7ec; color: #475467; font-size: 0.78rem; padding: 0.65rem 1.25rem; }
-    .supporting-views summary { color: #344054; cursor: pointer; font-weight: 700; }
-    .supporting-grid { display: grid; gap: 0.6rem; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 0.7rem; }
-    .supporting-grid span { background: #f8fafc; border-radius: 6px; padding: 0.55rem; }
-    .supporting-grid strong { display: block; margin-bottom: 0.15rem; }
-    .operation-cards { display: grid; gap: 0.75rem; padding: 1rem 1.25rem 1.25rem; }
-    .operation-card { border: 1px solid #e4e7ec; border-radius: 8px; padding: 0.85rem 1rem; }
-    .operation-card.driving-operation { border-left: 4px solid #d92d20; }
-    .operation-card-header { align-items: center; display: flex; flex-wrap: wrap; gap: 0.65rem; }
-    .operation-card-header > span:not(.severity-badge) { color: #667085; font-size: 0.8rem; }
-    .operation-card-dates { color: #667085; display: flex; flex-wrap: wrap; font-size: 0.76rem; gap: 1rem; margin-top: 0.45rem; }
     .machine-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid #edf1f5; }
     .machine-name { font-size: 1.1rem; line-height: 1.2; color: #0f172a; }
     .operation-count { font-size: 0.875rem; color: #667085; margin-top: 0.25rem; }
@@ -673,7 +554,7 @@ export function renderHtml(
     .evidence-button:focus-visible { border-radius: 2px; outline: 2px solid #1570ef; outline-offset: 2px; }
     .evidence-popover { background: #101828; border-radius: 6px; box-shadow: 0 12px 32px rgba(15,23,42,0.22); color: #fff; display: none; font-size: 0.78rem; left: 0; line-height: 1.45; max-height: calc(100vh - 1rem); max-width: min(28rem, calc(100vw - 1rem)); min-width: min(18rem, calc(100vw - 1rem)); overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem; position: fixed; top: 0; white-space: normal; width: max-content; z-index: 10000; }
     .evidence-trigger:hover .evidence-popover, .evidence-trigger:focus-within .evidence-popover, .evidence-trigger.is-open .evidence-popover { display: block; }
-    .evidence-section { display: block; margin-bottom: 0.55rem; }
+    .evidence-section { display: block; margin-bottom: 0.55rem; white-space: pre-line; }
     .evidence-section:last-child { margin-bottom: 0; }
     .evidence-title { color: #fed7aa; display: block; font-weight: 700; margin-bottom: 0.15rem; }
     .evidence-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.7rem; }
@@ -706,7 +587,6 @@ export function renderHtml(
 	}
 	@media (max-width: 640px) {
 	  .metadata-grid { grid-template-columns: 1fr; }
-	  .supporting-grid { grid-template-columns: 1fr; }
     }
     @page { size: landscape; margin: 10mm; }
     @media print {
@@ -740,6 +620,16 @@ export function renderHtml(
 	    <div class="metadata-item"><span class="metadata-label">Evidence calculations</span><span class="metadata-value">${escapeHtml(evidenceComponents)}</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Skills used</span><span class="metadata-value">${escapeHtml(skills)}</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Narratives</span><span class="metadata-value">${escapeHtml(narrativeSummary)}</span></div>
+	    ${
+				dataSource
+					? `<div class="metadata-item"><span class="metadata-label">Data source</span><span class="metadata-value">${escapeHtml(`${dataSource.configuredHost} / ${dataSource.database}`)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Organization</span><span class="metadata-value">${escapeHtml(`${dataSource.organizationName} (${dataSource.organizationId})`)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Database user</span><span class="metadata-value">${escapeHtml(dataSource.user)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Database mode</span><span class="metadata-value">${dataSource.readOnly ? "Read only · repeatable read" : "Verification failed"}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Snapshot time</span><span class="metadata-value">${escapeHtml(formatSnapshotTime(dataSource.snapshotTime, dataSource.organizationTimezone))}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Source verification</span><span class="metadata-value">${dataSource.verified ? "Verified" : escapeHtml(dataSource.issues.join("; "))}</span></div>`
+					: ""
+			}
 	  </div>
 	</section>
   ${sections}
@@ -839,10 +729,30 @@ export async function generateRiskHtml(
 	operationsWritten: number;
 	machinesWritten: number;
 }> {
+	const commitSnapshot = async (): Promise<void> => {
+		if (!metadata.dataSource?.verified) return;
+		try {
+			await commitOtdRiskSnapshot(organizationId, {
+				capturedAt: metadata.dataSource.snapshotTime,
+				items: workOrders.map((workOrder) => ({
+					workOrderRef: workOrder.workOrderRef,
+					projectedLateHours: workOrder.projectedWorkOrderLateHours,
+					riskScore: workOrder.riskScore,
+					severity: workOrder.severity,
+					drivingScheduledOperationId: workOrder.drivingScheduledOperationId,
+				})),
+			});
+		} catch (error) {
+			console.warn(
+				`OTD risk history snapshot was not saved: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	};
 	if (rows.length === 0) {
 		const html = renderHtml(organizationId, new Map(), metadata, workOrders);
 		await mkdir(dirname(outputPath), { recursive: true });
 		await writeFile(outputPath, html, "utf8");
+		await commitSnapshot();
 		return { outputPath, operationsWritten: 0, machinesWritten: 0 };
 	}
 
@@ -859,6 +769,7 @@ export async function generateRiskHtml(
 	const html = renderHtml(organizationId, byMachine, metadata, workOrders);
 	await mkdir(dirname(outputPath), { recursive: true });
 	await writeFile(outputPath, html, "utf8");
+	await commitSnapshot();
 
 	return {
 		outputPath,
@@ -956,6 +867,7 @@ export const generateOtdRiskHtml = defineTool({
 				),
 				llmNarratives: v.optional(v.number()),
 				fallbackNarratives: v.optional(v.number()),
+				dataSource: v.optional(v.any()),
 			}),
 		),
 		workOrders: v.optional(

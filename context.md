@@ -92,6 +92,63 @@ The LLM must never:
 - change a supplied classification or confidence score
 - infer that two correlated signals prove that one caused the other
 
+## Execution-evidence rules
+
+The report must keep these clocks and relationships separate:
+
+- `machine cycle time`: the duration reported by the controller for the cycle;
+- `part-to-part elapsed time`: wall-clock time between sequential completed-part events;
+- `unexplained elapsed gap`: `max(0, part-to-part elapsed time - machine cycle time)`;
+- `classified downtime`: time covered by a linked downtime record;
+- `calendar capacity`: production time remaining after shifts, breaks, weekly offs,
+  holidays, and machine unavailability are applied.
+
+An unexplained elapsed gap shows **when** time was lost. It does not establish
+**why** it was lost. Attribute the gap to downtime, setup, material, tooling,
+quality, maintenance, an operator, or another cause only when a direct,
+validated relationship supports that conclusion.
+
+Treat downtime capture sources differently:
+
+- a manually recorded, categorized event directly linked to the production run
+  may support causal wording for that recorded reason;
+- an automatically detected machine state proves that the machine stopped, but
+  does not by itself prove the physical reason;
+- machine/time overlap without a production-run link is an inferred or
+  correlated signal, never a proven cause.
+
+Use direct production pause reasons when the database supports
+`production_runs.pause_reason_id`. State only the recorded reason and current
+run status; do not invent pause duration.
+
+Validate telemetry provenance before using cycle evidence:
+
+- part event links to the intended scheduled operation;
+- linked production run belongs to that operation;
+- event time falls inside the production-run boundary;
+- cached work order, part, and operation identity agree with the scheduled
+  operation;
+- adjacent cycle calculations use sequential part counters.
+
+If optional planner lineage is available, distinguish an execution-created
+delay from an infeasible source plan, planner warning, or manual planning
+change. If the planner tables are absent, omit this diagnosis rather than
+guessing it.
+
+Same-part splitting and interleaving may be shown as flow-fragmentation
+signals. They are not causes unless measured setup or transition loss is
+directly linked.
+
+For combined percentages, aggregate their raw quantities first and calculate
+the percentage afterward. Never average machine, efficiency, utilization,
+cycle-gap, or adherence percentages without weighting their underlying
+exposure.
+
+The final narrative validator must fail closed for invented records, changed
+numbers, unsupported causal wording, internal identifiers, raw timestamps,
+credentials, connection strings, or oversized output. Recoverable formatting
+or wording failures use the clearly labelled deterministic fallback.
+
 When required evidence is absent, the explanation must say that the cause or
 value is unavailable. It must not fill the gap with a plausible assumption.
 
@@ -285,6 +342,99 @@ Assembly preference:
 When evidence is missing, omit the slot cleanly. Do not replace it with generic
 phrases.
 
+## Advanced supervisor insight rules
+
+The following analyses are dynamic evidence types, not mandatory phrases. Include
+one only when its calculation is available and materially helps explain the
+current work-order risk.
+
+### Hidden time
+
+- Compare elapsed time between sequential completed-part events with the
+  controller-reported machine cycle.
+- Report only the unexplained difference; never label it downtime or assign a
+  physical cause without a directly supported cause relationship.
+- Reject counter jumps, invalid durations, samples outside production-run
+  boundaries, and incompatible cycle classifications.
+
+### Counterfactual delay contribution
+
+- Recalculate the work-order finish after restoring one operation to its planned
+  finish while holding the other approved inputs constant.
+- Describe the difference as calculated schedule leverage or recoverable
+  exposure—not guaranteed recovery from an intervention.
+- Show the current and counterfactual finish calculations in hover proof.
+
+### Factory-wide ripple
+
+- Combine unique open downstream operations with unique open operations whose
+  planned windows overlap on the same machine.
+- Deduplicate an operation that appears through more than one relationship.
+- Distinguish proven dependencies from operation-sequence or planned-window
+  inference. Exposure does not prove that every listed operation is blocked or
+  will become late.
+
+### Risk acceleration
+
+- Compare a work order only with its most recent earlier verified report
+  snapshot.
+- Show the change in projected late hours, elapsed clock hours, and change per
+  elapsed hour.
+- Omit the claim on a first run, when the snapshots are too close together, or
+  when the change is immaterial.
+
+### Probabilistic finish window
+
+- Use qualified historical P25, median, and P75 cycle durations to show an
+  optimistic, most-likely, and pessimistic finish for the driving operation.
+- State that the miss probability is an approximation and list what it does not
+  model.
+- Never imply that the range includes unknown future downtime, material,
+  quality, tooling, maintenance, or staffing events.
+
+### Plan quality versus execution quality
+
+- Diagnose measured execution loss only from observed execution evidence.
+- Diagnose planning-assumption risk when a planned or estimated cycle is
+  materially more optimistic than qualified comparable history.
+- Diagnose execution-visibility risk when the schedule is late but live
+  production evidence is missing or stale.
+- A work order may contain more than one diagnosis; clearly separate which
+  conclusion is measured and which is inferred.
+
+### Repeated micro-loss
+
+- Detect repeated small unexplained gaps rather than treating one isolated gap as
+  a pattern.
+- Require at least three gaps of 3–10 minutes and at least 15 total minutes
+  before surfacing the pattern.
+- Report count, total minutes, and median gap. Do not invent the physical cause.
+
+### Schedule-assumption challenge
+
+- Compare one official planned cycle definition with the approved historical
+  median for a strictly comparable group.
+- Surface the challenge only when the planned cycle is at least 20% shorter than
+  the qualified historical median.
+- Treat this as evidence that the plan may be optimistic, not proof that planning
+  caused every hour of lateness.
+
+### Downtime truth ladder
+
+Classify downtime evidence before using it:
+
+1. direct production-run link with a manual reason
+2. direct production-run link from an automatic stopped-state record
+3. unique machine/time overlap with the operation
+4. ambiguous machine/time correlation
+5. excluded multi-shift, invalid, or stale unclosed duration
+
+Only tier 1 can support a named downtime cause without an additional limitation.
+Tier 2 proves stopped time but not the physical reason. Tier 3 is inferred
+attribution. Tier 4 is correlation only. Tier 5 must never be counted as
+continuous production loss. Show the tier, attribution method, included duration,
+and source event IDs in hover proof.
+
 ## Supervisor-friendly transformations
 
 The deterministic calculation layer may supply both an exact metric and an
@@ -311,6 +461,38 @@ For OTD specifically, the explanation should answer:
 
 - why this operation or work order is not matching the planned schedule
 - whether the problem is from a late start, slow pace, downtime, dependency, machine conflict, poor planning assumptions, or mixed causes
+
+## Supervisor-facing display rules
+
+- Keep internal diagnosis names such as `routing exposure`, `measured execution`,
+  `execution visibility`, and `planning-assumption risk` out of the visible
+  report. Translate them into direct shop-floor English.
+- Do not display confidence scorecards or narrative-validation labels in the
+  main work-order section. State whether a calculation uses recorded production
+  or planned cycle time in ordinary language.
+- Keep the visible work-order section to its identity, severity, main concern,
+  projected effect, why-now statement, and one connected explanation.
+- Do not render duplicate operation cards or generic supporting-evidence boards
+  below the explanation. Detailed proof belongs in the relevant hover.
+- Every hover source must identify an exact database location. Prefer
+  `table.id=value`; for an aggregate, list the contributing row IDs and then its
+  selection fields.
+- An operation hover must explain what the manufacturing step physically does
+  and why it was selected as the main concern using its calculated
+  counterfactual finish effect.
+- A `Watch` hover must show the exact watch rule, current values, and the
+  conditions that would move it to `At risk`.
+
+## Cross-work-order pattern rules
+
+- Compare the driving operations across all work orders included in the report.
+- Treat a repeat as an exact process pattern only when part number, operation
+  number, operation name, and assigned machine all match.
+- If only the operation number matches, state plainly that operation numbers are
+  reused across routings and do not prove a shared process or cause.
+- List every related work order and scheduled-operation row ID in hover proof.
+- A repeated process location is useful evidence of a portfolio pattern, but it
+  does not establish one physical root cause without linked event evidence.
 - whether the delay is local or already spreading
 
 For OTD explanations, the preferred paragraph should make these distinctions

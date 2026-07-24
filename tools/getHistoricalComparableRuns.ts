@@ -44,6 +44,8 @@ export interface HistoricalRow {
 	history_start: string | Date | null;
 	history_end: string | Date | null;
 	lookback_days_used?: number | null;
+	part_event_keys?: string[] | null;
+	scheduled_operation_ids?: number[] | null;
 }
 
 export interface HistoricalComparableRunsInput {
@@ -170,6 +172,8 @@ export function summarizeHistoricalComparableRuns(
 		unavailableCriteria,
 		exclusionReasons,
 		sourceRecords: [
+			...(row?.scheduled_operation_ids ?? []).map((id) => `scheduled_operations.id=${id}`),
+			...(row?.part_event_keys ?? []).map((key) => `part_events.key=${key}`),
 			`scheduled_operations.part_no=${input.partNo}`,
 			`scheduled_operations.operation_number=${input.operationNumber}`,
 			"part_events.(organization_id,machine_id,sample_time)",
@@ -197,7 +201,12 @@ export const getHistoricalComparableRuns = defineTool({
 	async run({ input }): Promise<HistoricalComparableRuns> {
 		const [row] = (await getDb()`
 			WITH comparable_events AS (
-				SELECT pe.cycle_time, pe.sample_time, so.id AS scheduled_operation_id
+				SELECT
+					pe.organization_id AS event_organization_id,
+					pe.machine_id AS event_machine_id,
+					pe.cycle_time,
+					pe.sample_time,
+					so.id AS scheduled_operation_id
 				FROM part_events pe
 				JOIN scheduled_operations so ON so.id = pe.scheduled_operation_id
 				LEFT JOIN machines m ON m.id = so.assigned_machine_id
@@ -271,6 +280,8 @@ export const getHistoricalComparableRuns = defineTool({
 				SELECT
 					cycle_time,
 					sample_time,
+					event_organization_id,
+					event_machine_id,
 					scheduled_operation_id,
 					ROW_NUMBER() OVER (
 						PARTITION BY scheduled_operation_id
@@ -281,7 +292,12 @@ export const getHistoricalComparableRuns = defineTool({
 				WHERE sample_time >= NOW() - (lookback_days * INTERVAL '1 day')
 			),
 			selected_events AS (
-				SELECT cycle_time, sample_time, scheduled_operation_id
+				SELECT
+					event_organization_id,
+					event_machine_id,
+					cycle_time,
+					sample_time,
+					scheduled_operation_id
 				FROM ranked_events
 				WHERE operation_cycle_rank <= ${HISTORICAL_MAX_CYCLES_PER_OPERATION}
 				ORDER BY sample_time DESC
@@ -295,6 +311,16 @@ export const getHistoricalComparableRuns = defineTool({
 				percentile_cont(0.75) WITHIN GROUP (ORDER BY cycle_time) AS percentile_75_seconds,
 				MIN(sample_time) AS history_start,
 				MAX(sample_time) AS history_end,
+				ARRAY_AGG(
+					FORMAT(
+						'organization_id=%s, machine_id=%s, sample_time=%s',
+						event_organization_id,
+						event_machine_id,
+						sample_time
+					)
+					ORDER BY sample_time DESC
+				) AS part_event_keys,
+				ARRAY_AGG(DISTINCT scheduled_operation_id) AS scheduled_operation_ids,
 				(SELECT lookback_days FROM chosen_window) AS lookback_days_used
 			FROM selected_events
 		`) as unknown as HistoricalRow[];

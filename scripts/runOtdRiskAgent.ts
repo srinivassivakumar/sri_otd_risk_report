@@ -104,7 +104,7 @@ async function runDeterministicReport(
 	mode: "deterministic" | "fallback" = "deterministic",
 	configuredModel?: string,
 ): Promise<number> {
-	const [{ generateOrganizationRiskReport, OTD_EVIDENCE_COMPONENTS }, { getDb }] =
+	const [{ generateOrganizationRiskReport, OTD_EVIDENCE_COMPONENTS }, { endDb }] =
 		await Promise.all([import("../tools/generateOtdRiskReport.js"), import("../db/client.js")]);
 	try {
 		const result = await generateOrganizationRiskReport({
@@ -130,7 +130,29 @@ async function runDeterministicReport(
 		);
 		return 0;
 	} finally {
-		await getDb().end({ timeout: 5 });
+		await endDb();
+	}
+}
+
+async function verifyAndPrintLiveSource(organizationId: number): Promise<void> {
+	const [{ verifyLiveDataSource }, { endDb }] = await Promise.all([
+		import("../tools/verifyDataSource.js"),
+		import("../db/client.js"),
+	]);
+	try {
+		const source = await verifyLiveDataSource(organizationId);
+		console.log(
+			[
+				`Database host: ${source.configuredHost}`,
+				`Database: ${source.database}`,
+				`Database user: ${source.user}`,
+				`Organization: ${source.organizationId} — ${source.organizationName}`,
+				`Database mode: ${source.isolationLevel}, ${source.readOnly ? "read only" : "write enabled"}`,
+				`Preflight snapshot time: ${source.snapshotTime}`,
+			].join("\n"),
+		);
+	} finally {
+		await endDb();
 	}
 }
 
@@ -159,6 +181,7 @@ export async function runOtdRiskAgent(
 			? `OpenRouter model/router: ${effectiveEnvironment.OPENROUTER_MODEL}`
 			: "OpenRouter model/router: none (deterministic direct mode)",
 	);
+	await verifyAndPrintLiveSource(options.organizationId);
 	if (!withLlm) {
 		return runDeterministicReport(options);
 	}

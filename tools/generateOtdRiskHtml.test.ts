@@ -70,7 +70,7 @@ test("renderMachineSection sorts at-risk operations before watch", () => {
 	expect(html).toContain("2 flagged operations");
 });
 
-test("renderWorkOrderSection shows the supervisor narrative and operation cards", () => {
+test("renderWorkOrderSection shows a simplified supervisor narrative with exact source hovers", () => {
 	const html = renderWorkOrderSection(
 		{
 			workOrderRef: "WO-100",
@@ -122,16 +122,19 @@ test("renderWorkOrderSection shows the supervisor narrative and operation cards"
 	);
 	expect(html).toContain("Work order WO-100");
 	expect(html).not.toContain("risk score");
-	expect(html).toContain("Claim-specific confidence");
-	expect(html).toContain("Why now:");
-	expect(html).toContain("Operation 1");
+	expect(html).not.toContain("Claim-specific confidence");
+	expect(html).not.toContain("Why now:");
+	expect(html).not.toContain("Part PART-A");
 	expect(html).toContain("Why");
-	expect(html).toContain("What it is / does");
-	expect(html).toContain("Why it matters here");
+	expect(html).toContain("What it does");
+	expect(html).toContain("Why this matters");
 	expect(html).toContain("Current state");
-	expect(html).toContain("Explanation source: Validated LLM");
+	expect(html).toContain("Exact database location");
+	expect(html).toContain("Table: scheduled_operations | Row ID: 1");
+	expect(html).not.toContain("Explanation source:");
+	expect(html).not.toContain("Supporting evidence views");
+	expect(html).not.toContain("Planned finish:");
 	expect(html).not.toContain("operation-explanation");
-	expect(html.match(/aria-label="Show evidence for Operation 1"/g) ?? []).toHaveLength(1);
 	expect(html.match(/aria-label="Show evidence for Work order WO-100"/g) ?? []).toHaveLength(1);
 	expect(html).not.toContain('aria-label="Show evidence for main concern"');
 });
@@ -173,7 +176,7 @@ test("paragraphs do not turn generic cause phrases into hover targets", () => {
 	expect(html).not.toContain('aria-label="Show evidence for main concern"');
 });
 
-test("evidence popovers support hover, keyboard, click, and structured limitations", () => {
+test("evidence popovers support hover, keyboard, click, and concise source proof", () => {
 	const html = renderHtml(
 		3,
 		new Map([[2, { name: "VMC-2", ops: [atRiskOp({ machineId: 2, machineName: "VMC-2" })] }]]),
@@ -215,15 +218,16 @@ test("evidence popovers support hover, keyboard, click, and structured limitatio
 	expect(html).toContain('class="evidence-button"');
 	expect(html).toContain('aria-expanded="false"');
 	expect(html).toContain('role="tooltip"');
-	expect(html).toContain("Limitation");
+	expect(html).not.toContain('<span class="evidence-title">Limitation</span>');
+	expect(html).toContain("Exact database location");
 	expect(html).not.toContain("What cannot be concluded");
 	expect(html).not.toContain("Why it cannot be concluded");
 	expect(html).not.toContain("Missing relationships");
 	expect(html).not.toContain("Data-quality issues");
-	expect(html).toContain("Cannot conclude that all routing is sequential.");
+	expect(html).not.toContain("Cannot conclude that all routing is sequential.");
 	expect(html).toContain("Inferred");
-	expect(html).toContain("Low confidence");
-	expect(html).toContain("Explanation source: Validated fallback");
+	expect(html).not.toContain("Low confidence");
+	expect(html).not.toContain("Explanation source:");
 	expect(html).toContain('event.key === "Escape"');
 	expect(html).toContain(":focus-within");
 	expect(html).toContain("position: fixed");
@@ -270,6 +274,41 @@ test("renderHtml shows the model, tools, skills, and execution mode", () => {
 	expect(html).toContain("otd-risk-assessment, otd-risk-narrative");
 	expect(html).toContain("58 LLM-authored, 4 fallback");
 	expect(html).toContain(">llm<");
+});
+
+test("renderHtml shows verified source identity without secrets", () => {
+	const html = renderHtml(3, new Map(), {
+		executionMode: "deterministic",
+		model: "none",
+		toolsUsed: ["verifyDataSource"],
+		skillsUsed: [],
+		dataSource: {
+			configuredHost: "db.mexotech.app",
+			database: "machinezen",
+			user: "mzagent_ro",
+			serverAddress: "10.0.0.5",
+			serverPort: 5432,
+			timezone: "Asia/Kolkata",
+			snapshotTime: "2026-07-24T10:45:00.000Z",
+			isolationLevel: "repeatable read",
+			readOnly: true,
+			organizationId: 3,
+			organizationName: "Cyient DLM Limited",
+			organizationSlug: "cyient",
+			organizationTimezone: "Asia/Kolkata",
+			schemaContractVersion: "otd-live-v2",
+			schemaChecks: [],
+			verified: true,
+			issues: [],
+		},
+	});
+	expect(html).toContain("db.mexotech.app / machinezen");
+	expect(html).toContain("Cyient DLM Limited (3)");
+	expect(html).toContain("mzagent_ro");
+	expect(html).toContain("Read only · repeatable read");
+	expect(html).toContain("Verified");
+	expect(html).not.toContain("password");
+	expect(html).not.toContain("OPENROUTER_API_KEY");
 });
 
 test("renderHtml generates a complete document and omits empty groups", () => {

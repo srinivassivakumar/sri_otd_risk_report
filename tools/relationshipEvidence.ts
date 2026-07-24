@@ -18,6 +18,11 @@ export interface RelationshipEvidence {
 	claim: string;
 	evidenceLevel: EvidenceLevel;
 	confidence: ClaimConfidence;
+	/**
+	 * True only when the relationship is strong enough to support causal wording.
+	 * Recorded or proven observations are not automatically causes.
+	 */
+	supportsCausalConclusion?: boolean;
 	provenFacts: string[];
 	unsupportedConclusion?: string;
 	limitationReason?: string;
@@ -63,6 +68,13 @@ export function validateRelationshipEvidence(evidence: RelationshipEvidence): st
 		if (evidence.missingRelationships.length === 0) {
 			errors.push(`${evidence.evidenceLevel} evidence requires a missing relationship.`);
 		}
+	}
+	if (
+		evidence.supportsCausalConclusion &&
+		evidence.evidenceLevel !== "proven" &&
+		evidence.evidenceLevel !== "recorded"
+	) {
+		errors.push(`${evidence.evidenceLevel} evidence cannot support a causal conclusion.`);
 	}
 	return errors;
 }

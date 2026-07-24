@@ -8,6 +8,13 @@ export interface DowntimeCauseSignal {
 	observedOverlapHours: number;
 	eventCount: number;
 	source: "downtime_events" | "production_time_logs" | "machine_events";
+	captureSource: "manual" | "auto" | "unknown";
+	truthTier: 1 | 2 | 3 | 4;
+	truthLabel:
+		| "direct manual run evidence"
+		| "direct automatic stopped-state evidence"
+		| "unique machine/time attribution"
+		| "ambiguous machine/time correlation";
 	proofStrength: "recorded" | "indicator";
 	evidenceLevel: "proven" | "inferred" | "correlated";
 	confidence: "high" | "moderate" | "low";
@@ -22,6 +29,18 @@ export interface DowntimeCauseSignal {
 	sourceRecords: string[];
 }
 
+export interface DowntimeQualityExclusion {
+	eventCount: number;
+	eventIds: number[];
+	reason: "multi-shift, invalid, or stale unclosed duration";
+	truthTier: 5;
+}
+
+export interface DowntimeEvidenceResult {
+	signals: DowntimeCauseSignal[];
+	excludedEvents: DowntimeQualityExclusion | null;
+}
+
 interface DowntimeRow {
 	reason: string | null;
 	category: string | null;
@@ -31,23 +50,45 @@ interface DowntimeRow {
 	ids: number[];
 	candidate_run_count: number;
 	attribution_method: DowntimeCauseSignal["attributionMethod"];
+	capture_source: "manual" | "auto" | "unknown";
 }
 
 function roundToTwoDecimals(value: number): number {
 	return Math.round(value * 100) / 100;
 }
 
+export function classifyDowntimeTruthTier(
+	captureSource: DowntimeCauseSignal["captureSource"],
+	attributionMethod: DowntimeCauseSignal["attributionMethod"],
+): Pick<DowntimeCauseSignal, "truthTier" | "truthLabel"> {
+	const direct = attributionMethod === "direct production-run link";
+	const unique = attributionMethod === "unique machine/time overlap";
+	const truthTier: DowntimeCauseSignal["truthTier"] =
+		direct && captureSource === "manual" ? 1 : direct ? 2 : unique ? 3 : 4;
+	return {
+		truthTier,
+		truthLabel:
+			truthTier === 1
+				? "direct manual run evidence"
+				: truthTier === 2
+					? "direct automatic stopped-state evidence"
+					: truthTier === 3
+						? "unique machine/time attribution"
+						: "ambiguous machine/time correlation",
+	};
+}
+
 export const getDowntimeCauseSignals = defineTool({
 	name: "getDowntimeCauseSignals",
 	description:
-		"Attributes downtime to an operation using a direct production-run link first, a unique machine/time overlap second, and otherwise returns only a low-confidence correlated signal.",
+		"Attributes quality-approved downtime to an operation using a direct production-run link first, a unique machine/time overlap second, and otherwise returns only a low-confidence correlated signal. Multi-shift and stale unclosed events are never counted as continuous loss.",
 	input: v.object({
 		organizationId: v.number(),
 		scheduledOperationId: v.number(),
 		machineId: v.number(),
 	}),
 	output: v.any(),
-	async run({ input }) {
+	async run({ input }): Promise<DowntimeEvidenceResult> {
 		const rows = (await getDb()`
 			WITH target_runs AS (
 				SELECT
@@ -63,6 +104,7 @@ export const getDowntimeCauseSignals = defineTool({
 					de.id,
 					dr.reason,
 					dr.category,
+					COALESCE(de.source::text, 'unknown') AS capture_source,
 					GREATEST(
 						0,
 						EXTRACT(EPOCH FROM (
@@ -77,12 +119,15 @@ export const getDowntimeCauseSignals = defineTool({
 				LEFT JOIN downtime_reasons dr ON dr.id = de.reason_id
 				WHERE de.organization_id = ${input.organizationId}
 					AND de.machine_id = ${input.machineId}
+					AND COALESCE(de.end_time, NOW()) >= de.start_time
+					AND COALESCE(de.end_time, NOW()) - de.start_time <= INTERVAL '8 hours'
 			),
 			unlinked_candidates AS (
 				SELECT
 					de.id,
 					dr.reason,
 					dr.category,
+					COALESCE(de.source::text, 'unknown') AS capture_source,
 					de.start_time,
 					COALESCE(de.end_time, NOW()) AS event_end,
 					COUNT(DISTINCT all_pr.id)::int AS candidate_run_count,
@@ -113,7 +158,9 @@ export const getDowntimeCauseSignals = defineTool({
 				WHERE de.organization_id = ${input.organizationId}
 					AND de.machine_id = ${input.machineId}
 					AND de.production_run_id IS NULL
-				GROUP BY de.id, dr.reason, dr.category, de.start_time, de.end_time
+					AND COALESCE(de.end_time, NOW()) >= de.start_time
+					AND COALESCE(de.end_time, NOW()) - de.start_time <= INTERVAL '8 hours'
+				GROUP BY de.id, dr.reason, dr.category, de.source, de.start_time, de.end_time
 				HAVING MAX(CASE WHEN target_pr.id IS NOT NULL THEN 1 ELSE 0 END) = 1
 			),
 			all_attributions AS (
@@ -121,6 +168,7 @@ export const getDowntimeCauseSignals = defineTool({
 					id,
 					reason,
 					category,
+					capture_source,
 					overlap_hours,
 					overlap_hours AS observed_overlap_hours,
 					candidate_run_count,
@@ -131,6 +179,7 @@ export const getDowntimeCauseSignals = defineTool({
 					id,
 					reason,
 					category,
+					capture_source,
 					CASE WHEN candidate_run_count = 1 THEN target_overlap_hours ELSE 0 END,
 					target_overlap_hours,
 					candidate_run_count,
@@ -143,6 +192,7 @@ export const getDowntimeCauseSignals = defineTool({
 			SELECT
 				reason,
 				category,
+				capture_source,
 				COUNT(id)::int AS event_count,
 				COALESCE(SUM(overlap_hours), 0)::float AS lost_hours,
 				COALESCE(SUM(observed_overlap_hours), 0)::float AS observed_overlap_hours,
@@ -151,7 +201,7 @@ export const getDowntimeCauseSignals = defineTool({
 				attribution_method
 			FROM all_attributions
 			WHERE observed_overlap_hours > 0
-			GROUP BY reason, category, attribution_method
+			GROUP BY reason, category, capture_source, attribution_method
 			ORDER BY lost_hours DESC, observed_overlap_hours DESC
 			LIMIT 10
 		`) as unknown as DowntimeRow[];
@@ -159,14 +209,25 @@ export const getDowntimeCauseSignals = defineTool({
 		const signals: DowntimeCauseSignal[] = rows.map((row) => {
 			const direct = row.attribution_method === "direct production-run link";
 			const unique = row.attribution_method === "unique machine/time overlap";
+			const captureSource =
+				row.capture_source === "manual" || row.capture_source === "auto"
+					? row.capture_source
+					: "unknown";
 			const label = row.reason ?? row.category ?? "unclassified downtime";
+			const { truthTier, truthLabel } = classifyDowntimeTruthTier(
+				captureSource,
+				row.attribution_method,
+			);
 			return {
 				label,
 				lostHours: roundToTwoDecimals(row.lost_hours),
 				observedOverlapHours: roundToTwoDecimals(row.observed_overlap_hours),
 				eventCount: row.event_count,
 				source: "downtime_events",
-				proofStrength: direct ? "recorded" : "indicator",
+				captureSource,
+				truthTier,
+				truthLabel,
+				proofStrength: direct && captureSource === "manual" ? "recorded" : "indicator",
 				evidenceLevel: direct ? "proven" : unique ? "inferred" : "correlated",
 				confidence: direct ? "high" : unique ? "moderate" : "low",
 				attributionMethod: row.attribution_method,
@@ -182,7 +243,39 @@ export const getDowntimeCauseSignals = defineTool({
 				sourceRecords: row.ids.map((id) => `downtime_events.id=${id}`),
 			};
 		});
-
-		return { signals };
+		const [excludedRow] = await getDb()`
+			WITH target_runs AS (
+				SELECT actual_start_time AS run_start, COALESCE(actual_end_time, NOW()) AS run_end
+				FROM production_runs
+				WHERE organization_id = ${input.organizationId}
+					AND scheduled_operation_id = ${input.scheduledOperationId}
+			)
+			SELECT
+				COUNT(DISTINCT de.id)::int AS event_count,
+				COALESCE(ARRAY_AGG(DISTINCT de.id), '{}') AS ids
+			FROM downtime_events de
+			JOIN target_runs tr
+				ON de.start_time < tr.run_end
+				AND COALESCE(de.end_time, NOW()) > tr.run_start
+			WHERE de.organization_id = ${input.organizationId}
+				AND de.machine_id = ${input.machineId}
+				AND (
+					COALESCE(de.end_time, NOW()) < de.start_time
+					OR COALESCE(de.end_time, NOW()) - de.start_time > INTERVAL '8 hours'
+				)
+		`;
+		const excludedCount = Number(excludedRow?.event_count ?? 0);
+		return {
+			signals,
+			excludedEvents:
+				excludedCount === 0
+					? null
+					: {
+							eventCount: excludedCount,
+							eventIds: (excludedRow?.ids ?? []).map(Number),
+							reason: "multi-shift, invalid, or stale unclosed duration",
+							truthTier: 5,
+						},
+		};
 	},
 });

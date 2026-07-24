@@ -1,11 +1,18 @@
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
+import type { CycleValueQuality } from "./cycleValueQuality.js";
+import {
+	getHistoricalComparableRuns,
+	HISTORICAL_MIN_COMPLETED_OPERATIONS,
+	HISTORICAL_MIN_SAMPLE_SIZE,
+} from "./getHistoricalComparableRuns.js";
 import { getOpenOperations } from "./getOpenOperations.js";
 import { getOperationProgress } from "./getOperationProgress.js";
 import type { CapacityCalendarEvidence } from "./getRemainingCapacity.js";
 import { getRemainingCapacity } from "./getRemainingCapacity.js";
 import { getUpcomingUnavailability } from "./getUpcomingUnavailability.js";
 import { getUpstreamChainStatus } from "./getUpstreamChainStatus.js";
+import type { OperationPlanValidation } from "./validateOperationPlanValues.js";
 
 export interface OpenOperation {
 	id: number;
@@ -17,6 +24,14 @@ export interface OpenOperation {
 	estimatedCycleTimeMinutes: number;
 	estimatedSetupTimeMinutes?: number;
 	assignedMachineId: number | null;
+	partNo?: string;
+	operationName?: string;
+	machineName?: string | null;
+	rework?: boolean;
+	ncProgramName?: string | null;
+	planValidation?: OperationPlanValidation;
+	snapshotTime?: string;
+	sourceRecord?: string;
 }
 
 interface OperationProgress {
@@ -31,6 +46,9 @@ interface OperationProgress {
 	cuttingTimeMinutes?: number;
 	activeRunIds?: number[];
 	dataQualityIssues?: string[];
+	cycleQuality?: CycleValueQuality;
+	sourceRecords?: string[];
+	snapshotTime?: string;
 }
 
 interface UnavailabilityRecord {
@@ -54,6 +72,35 @@ export interface OperationRiskFeatures {
 	dataQualityIssues?: string[];
 	notStarted: boolean;
 	cycleTimeSource: "observed" | "estimated";
+	projectionCycleSource?: "observed" | "historical" | "planned" | "unavailable";
+	projectionBlockedReason?: string | null;
+	planValidation?: OperationPlanValidation;
+	cycleQuality?: CycleValueQuality;
+	historicalFallback?: {
+		cycleTimeMinutes: number;
+		sampleSize: number;
+		completedOperationSampleSize: number;
+		sourceRecords: string[];
+	} | null;
+	metricProvenance?: Record<
+		string,
+		{
+			value: number | string | null;
+			unit: string;
+			definition: string;
+			rawInputs: Record<string, number | string | null>;
+			cycleSource: "observed" | "historical" | "planned" | "unavailable";
+			sourceRecords: string[];
+			snapshotTime: string | null;
+			queryVersion: string;
+		}
+	>;
+	provenance?: {
+		snapshotTime: string | null;
+		queryVersion: string;
+		sourceRecords: string[];
+		rawInputs: Record<string, number | string | null>;
+	};
 	requiredRate: number | null;
 	actualRate: number | null;
 	requiredCycleTimeMinutes?: number | null;
@@ -104,6 +151,21 @@ export interface RiskFeatureDependencies {
 		machineId: number;
 		windowEnd: string;
 	}): Promise<{ records: UnavailabilityRecord[] }>;
+	getHistoricalCycle?(input: {
+		organizationId: number;
+		partNo: string;
+		operationNumber: number;
+		operationName: string;
+		machineName: string | null;
+		rework: boolean;
+		targetQuantity: number;
+		ncProgramName: string | null;
+	}): Promise<{
+		cycleTimeMinutes: number | null;
+		sampleSize: number;
+		completedOperationSampleSize: number;
+		sourceRecords: string[];
+	}>;
 }
 
 interface CalculationInput {
@@ -124,6 +186,16 @@ interface CalculationInput {
 	cuttingTimeMinutes?: number;
 	activeRunIds?: number[];
 	dataQualityIssues?: string[];
+	cycleQuality?: CycleValueQuality;
+	historicalCycle?: {
+		cycleTimeMinutes: number;
+		sampleSize: number;
+		completedOperationSampleSize: number;
+		sourceRecords: string[];
+	} | null;
+	progressSourceRecords?: string[];
+	snapshotTime?: string;
+	planValidation?: OperationPlanValidation;
 	remainingAvailableHours: number;
 	capacityCalendarEvidence?: CapacityCalendarEvidence;
 	upstreamBlocked: boolean;
@@ -164,9 +236,26 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 	const cycleTimeSource: OperationRiskFeatures["cycleTimeSource"] = hasObservedCycleTime
 		? "observed"
 		: "estimated";
+	const planProjectionAllowed = input.planValidation?.projectionAllowedFromPlan ?? true;
 	const cycleTimeSeconds = hasObservedCycleTime
 		? observedCycleTimeSeconds
-		: input.estimatedCycleTimeMinutes * 60;
+		: input.historicalCycle
+			? input.historicalCycle.cycleTimeMinutes * 60
+			: planProjectionAllowed
+				? input.estimatedCycleTimeMinutes * 60
+				: null;
+	const projectionCycleSource: NonNullable<OperationRiskFeatures["projectionCycleSource"]> =
+		hasObservedCycleTime
+			? "observed"
+			: input.historicalCycle
+				? "historical"
+				: planProjectionAllowed
+					? "planned"
+					: "unavailable";
+	const projectionBlockedReason =
+		cycleTimeSeconds === null
+			? "Projection unavailable: no validated observed or historical cycle is available, and the planned cycle value is not safe to use."
+			: null;
 
 	let requiredRate: number | null = null;
 	let actualRate: number | null = null;
@@ -175,6 +264,7 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 	let paceGapPercent: number | null = null;
 	let projectedFinishDate: string | null = null;
 	let hoursShort: number | null = null;
+	let remainingProductionHours: number | null = null;
 
 	if (!notStarted) {
 		if (remainingQuantity === 0) {
@@ -184,9 +274,9 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 			requiredCycleTimeMinutes = requiredRate > 0 ? roundToTwoDecimals(60 / requiredRate) : null;
 		}
 
-		if (cycleTimeSeconds > 0) {
+		if (cycleTimeSeconds !== null && cycleTimeSeconds > 0) {
 			const unroundedActualRate = 3600 / cycleTimeSeconds;
-			const remainingProductionHours = remainingQuantity / unroundedActualRate;
+			remainingProductionHours = remainingQuantity / unroundedActualRate;
 
 			actualRate = roundToTwoDecimals(unroundedActualRate);
 			currentCycleTimeMinutes = roundToTwoDecimals(cycleTimeSeconds / 60);
@@ -217,9 +307,98 @@ export function calculateOperationRiskFeatures(input: CalculationInput): Operati
 		spindleTimeMinutes: input.spindleTimeMinutes ?? 0,
 		cuttingTimeMinutes: input.cuttingTimeMinutes ?? 0,
 		activeRunIds: input.activeRunIds ?? [],
-		dataQualityIssues: input.dataQualityIssues ?? [],
+		dataQualityIssues: [
+			...(input.dataQualityIssues ?? []),
+			...(input.planValidation?.checks
+				.filter((check) => check.status !== "pass")
+				.map((check) => check.message) ?? []),
+			...(projectionBlockedReason ? [projectionBlockedReason] : []),
+			...(projectionCycleSource === "historical"
+				? [
+						`projection uses the historical median from ${input.historicalCycle?.sampleSize ?? 0} cycles across ${input.historicalCycle?.completedOperationSampleSize ?? 0} completed operations`,
+					]
+				: []),
+		],
 		notStarted,
 		cycleTimeSource,
+		projectionCycleSource,
+		projectionBlockedReason,
+		planValidation: input.planValidation,
+		cycleQuality: input.cycleQuality,
+		historicalFallback: input.historicalCycle ?? null,
+		metricProvenance: {
+			remainingProductionHours: {
+				value:
+					remainingProductionHours === null ? null : roundToTwoDecimals(remainingProductionHours),
+				unit: "hours",
+				definition: "remaining quantity × selected validated cycle time",
+				rawInputs: {
+					remainingQuantity,
+					selectedCycleTimeMinutes:
+						cycleTimeSeconds === null ? null : roundToTwoDecimals(cycleTimeSeconds / 60),
+				},
+				cycleSource: projectionCycleSource,
+				sourceRecords: [
+					`scheduled_operations.id=${input.scheduledOperationId}`,
+					...(input.progressSourceRecords ?? []),
+					...(input.historicalCycle?.sourceRecords ?? []),
+				],
+				snapshotTime: input.snapshotTime ?? null,
+				queryVersion: "remaining-production-v2",
+			},
+			hoursShort: {
+				value: hoursShort,
+				unit: "hours",
+				definition: "max(0, remaining production hours - remaining available hours)",
+				rawInputs: {
+					remainingProductionHours:
+						remainingProductionHours === null ? null : roundToTwoDecimals(remainingProductionHours),
+					remainingAvailableHours: input.remainingAvailableHours,
+				},
+				cycleSource: projectionCycleSource,
+				sourceRecords: [
+					`scheduled_operations.id=${input.scheduledOperationId}`,
+					"shifts; shift_breaks; breaks; holiday_calendars; weekly_off_rules; holiday_dates; machine_unavailabilities",
+				],
+				snapshotTime: input.snapshotTime ?? null,
+				queryVersion: "capacity-shortfall-v2",
+			},
+			projectedFinishDate: {
+				value: projectedFinishDate,
+				unit: "timestamp",
+				definition: "database snapshot time + remaining production hours",
+				rawInputs: {
+					snapshotTime: input.snapshotTime ?? input.now.toISOString(),
+					remainingProductionHours:
+						remainingProductionHours === null ? null : roundToTwoDecimals(remainingProductionHours),
+				},
+				cycleSource: projectionCycleSource,
+				sourceRecords: [
+					`scheduled_operations.id=${input.scheduledOperationId}`,
+					...(input.progressSourceRecords ?? []),
+				],
+				snapshotTime: input.snapshotTime ?? null,
+				queryVersion: "projected-finish-v2",
+			},
+		},
+		provenance: {
+			snapshotTime: input.snapshotTime ?? null,
+			queryVersion: "remaining-production-v2",
+			sourceRecords: [
+				`scheduled_operations.id=${input.scheduledOperationId}`,
+				...(input.progressSourceRecords ?? []),
+				...(input.historicalCycle?.sourceRecords ?? []),
+			],
+			rawInputs: {
+				targetQuantity: input.targetQuantity,
+				quantityProduced: input.quantityProduced,
+				remainingQuantity,
+				estimatedCycleTimeMinutes: input.estimatedCycleTimeMinutes,
+				observedCycleTimeSeconds,
+				historicalCycleTimeMinutes: input.historicalCycle?.cycleTimeMinutes ?? null,
+				remainingAvailableHours: input.remainingAvailableHours,
+			},
+		},
 		requiredRate,
 		actualRate,
 		requiredCycleTimeMinutes,
@@ -250,6 +429,22 @@ const defaultDependencies: RiskFeatureDependencies = {
 	getRemainingCapacity: async (input) => getRemainingCapacity.run({ input }),
 	getUpstreamChainStatus: async (input) => getUpstreamChainStatus.run({ input }),
 	getUpcomingUnavailability: async (input) => getUpcomingUnavailability.run({ input }),
+	getHistoricalCycle: async (input) => {
+		const history = await getHistoricalComparableRuns.run({
+			input: { ...input, currentCycleTimeMinutes: null },
+		});
+		const usable =
+			history.historicalMedianCycleTimeMinutes !== null &&
+			history.historicalMedianCycleTimeMinutes > 0 &&
+			history.sampleSize >= HISTORICAL_MIN_SAMPLE_SIZE &&
+			history.completedOperationSampleSize >= HISTORICAL_MIN_COMPLETED_OPERATIONS;
+		return {
+			cycleTimeMinutes: usable ? history.historicalMedianCycleTimeMinutes : null,
+			sampleSize: history.sampleSize,
+			completedOperationSampleSize: history.completedOperationSampleSize,
+			sourceRecords: history.sourceRecords,
+		};
+	},
 };
 
 const DEFAULT_BATCH_CONCURRENCY = 6;
@@ -290,11 +485,11 @@ export async function computeFeaturesForOpenOperation(
 	}
 
 	const nowIso = now.toISOString();
-	const [progress, capacity, upstream, unavailability] = await Promise.all([
-		dependencies.getOperationProgress({
-			organizationId,
-			scheduledOperationId: operation.id,
-		}),
+	const progressPromise = dependencies.getOperationProgress({
+		organizationId,
+		scheduledOperationId: operation.id,
+	});
+	const otherEvidencePromise = Promise.all([
 		dependencies.getRemainingCapacity({
 			organizationId,
 			machineId: operation.assignedMachineId,
@@ -312,6 +507,37 @@ export async function computeFeaturesForOpenOperation(
 			windowEnd: operation.plannedFinishDate,
 		}),
 	]);
+	const progress = await progressPromise;
+	const observedCycleIsUsable =
+		progress.avgCycleTimeSeconds !== null && progress.avgCycleTimeSeconds > 0;
+	const canQueryHistory =
+		!observedCycleIsUsable &&
+		dependencies.getHistoricalCycle !== undefined &&
+		operation.partNo !== undefined &&
+		operation.operationName !== undefined;
+	const historicalCandidate = canQueryHistory
+		? await dependencies.getHistoricalCycle?.({
+				organizationId,
+				partNo: operation.partNo ?? "",
+				operationNumber: operation.operationNumber,
+				operationName: operation.operationName ?? "",
+				machineName: operation.machineName ?? null,
+				rework: operation.rework ?? false,
+				targetQuantity: operation.targetQuantity,
+				ncProgramName: operation.ncProgramName ?? null,
+			})
+		: null;
+	const historicalCycle =
+		historicalCandidate?.cycleTimeMinutes !== null &&
+		historicalCandidate?.cycleTimeMinutes !== undefined
+			? {
+					cycleTimeMinutes: historicalCandidate.cycleTimeMinutes,
+					sampleSize: historicalCandidate.sampleSize,
+					completedOperationSampleSize: historicalCandidate.completedOperationSampleSize,
+					sourceRecords: historicalCandidate.sourceRecords,
+				}
+			: null;
+	const [capacity, upstream, unavailability] = await otherEvidencePromise;
 
 	return calculateOperationRiskFeatures({
 		scheduledOperationId: operation.id,
@@ -331,6 +557,11 @@ export async function computeFeaturesForOpenOperation(
 		cuttingTimeMinutes: progress.cuttingTimeMinutes,
 		activeRunIds: progress.activeRunIds,
 		dataQualityIssues: progress.dataQualityIssues,
+		cycleQuality: progress.cycleQuality,
+		historicalCycle,
+		progressSourceRecords: progress.sourceRecords,
+		snapshotTime: progress.snapshotTime ?? operation.snapshotTime,
+		planValidation: operation.planValidation,
 		remainingAvailableHours: capacity.remainingAvailableHours,
 		capacityCalendarEvidence: capacity.calendarEvidence,
 		upstreamBlocked: upstream.isBlocked,

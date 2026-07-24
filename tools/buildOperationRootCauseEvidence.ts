@@ -1,4 +1,4 @@
-import type { DowntimeCauseSignal } from "./getDowntimeCauseSignals.js";
+import type { DowntimeCauseSignal, DowntimeQualityExclusion } from "./getDowntimeCauseSignals.js";
 import { assertRelationshipEvidence, type RelationshipEvidence } from "./relationshipEvidence.js";
 
 export interface OperationRootCauseInput {
@@ -9,6 +9,7 @@ export interface OperationRootCauseInput {
 	actualSetupDurationMinutes: number;
 	reworkRecorded: boolean;
 	downtimeSignals: DowntimeCauseSignal[];
+	downtimeExclusion?: DowntimeQualityExclusion | null;
 }
 
 function unavailable(
@@ -42,7 +43,15 @@ export function buildOperationRootCauseEvidence(
 	const evidence: RelationshipEvidence[] = [];
 	const operationLabel = `Operation ${input.operationNumber}`;
 	const directlyAttributedDowntime = input.downtimeSignals.filter(
-		(signal) => signal.evidenceLevel === "proven",
+		(signal) =>
+			signal.evidenceLevel === "proven" &&
+			signal.captureSource === "manual" &&
+			signal.label !== "unclassified downtime",
+	);
+	const directlyLinkedAutomaticDowntime = input.downtimeSignals.filter(
+		(signal) =>
+			signal.evidenceLevel === "proven" &&
+			(signal.captureSource === "auto" || signal.captureSource === "unknown"),
 	);
 	const inferredDowntime = input.downtimeSignals.filter(
 		(signal) => signal.evidenceLevel === "inferred",
@@ -50,6 +59,31 @@ export function buildOperationRootCauseEvidence(
 	const correlatedDowntime = input.downtimeSignals.filter(
 		(signal) => signal.evidenceLevel === "correlated",
 	);
+	if (input.downtimeExclusion) {
+		evidence.push(
+			assertRelationshipEvidence({
+				claimType: "downtime_data_quality",
+				claim: `${input.downtimeExclusion.eventCount} downtime records were excluded from continuous-loss calculations.`,
+				evidenceLevel: "recorded",
+				confidence: "high",
+				supportsCausalConclusion: false,
+				provenFacts: [`Truth tier 5: ${input.downtimeExclusion.reason}.`],
+				missingRelationships: [],
+				calculation:
+					"Exclude downtime records whose elapsed interval is invalid or exceeds the approved eight-hour continuous-loss boundary.",
+				inputsUsed: [
+					{ label: "excluded events", value: input.downtimeExclusion.eventCount },
+					{ label: "truth tier", value: input.downtimeExclusion.truthTier },
+				],
+				sourceRecords: input.downtimeExclusion.eventIds.map((id) => ({
+					recordType: "downtime_events",
+					recordId: id,
+					relationship: "excluded by duration-quality boundary",
+				})),
+				dataQualityIssues: [input.downtimeExclusion.reason],
+			}),
+		);
+	}
 
 	if (directlyAttributedDowntime.length > 0) {
 		const lostHours = directlyAttributedDowntime.reduce((sum, signal) => sum + signal.lostHours, 0);
@@ -59,14 +93,15 @@ export function buildOperationRootCauseEvidence(
 				claim: `${lostHours} downtime hours are directly linked to ${operationLabel}.`,
 				evidenceLevel: "proven",
 				confidence: "high",
+				supportsCausalConclusion: true,
 				provenFacts: directlyAttributedDowntime.map(
 					(signal) =>
-						`${signal.label}: ${signal.lostHours} hours through a direct production-run link.`,
+						`${signal.label}: ${signal.lostHours} hours through ${signal.truthLabel} (truth tier ${signal.truthTier}).`,
 				),
 				missingRelationships: [],
 				calculation: "Sum clipped, directly linked downtime-event overlap durations.",
 				inputsUsed: directlyAttributedDowntime.map((signal) => ({
-					label: signal.label,
+					label: `${signal.label}; ${signal.truthLabel}; truth tier ${signal.truthTier}`,
 					value: signal.lostHours,
 				})),
 				sourceRecords: directlyAttributedDowntime.flatMap((signal) =>
@@ -74,6 +109,41 @@ export function buildOperationRootCauseEvidence(
 						recordType: "downtime_events",
 						recordId: record.split("=")[1],
 						relationship: "directly linked through production_run_id",
+					})),
+				),
+				dataQualityIssues: [],
+			}),
+		);
+	} else if (directlyLinkedAutomaticDowntime.length > 0) {
+		const stoppedHours = directlyLinkedAutomaticDowntime.reduce(
+			(sum, signal) => sum + signal.lostHours,
+			0,
+		);
+		evidence.push(
+			assertRelationshipEvidence({
+				claimType: "automatic_stoppage",
+				claim: `${stoppedHours} stopped hours are directly linked to ${operationLabel}.`,
+				evidenceLevel: "recorded",
+				confidence: "high",
+				supportsCausalConclusion: false,
+				provenFacts: directlyLinkedAutomaticDowntime.map(
+					(signal) =>
+						`${signal.label}: ${signal.lostHours} hours through ${signal.truthLabel} (truth tier ${signal.truthTier}).`,
+				),
+				unsupportedConclusion: `The recorded stopped state proves the physical cause of ${operationLabel}'s delay.`,
+				limitationReason:
+					"Automatic machine-state detection establishes that production stopped, but it does not classify the physical reason.",
+				missingRelationships: ["automatic stopped state to classified causal event"],
+				calculation: "Sum clipped, directly linked automatic downtime overlap durations.",
+				inputsUsed: directlyLinkedAutomaticDowntime.map((signal) => ({
+					label: `${signal.label}; truth tier ${signal.truthTier}`,
+					value: signal.lostHours,
+				})),
+				sourceRecords: directlyLinkedAutomaticDowntime.flatMap((signal) =>
+					signal.sourceRecords.map((record) => ({
+						recordType: "downtime_events",
+						recordId: record.split("=")[1],
+						relationship: "direct production-run link; automatic or unknown capture source",
 					})),
 				),
 				dataQualityIssues: [],
@@ -94,7 +164,7 @@ export function buildOperationRootCauseEvidence(
 				missingRelationships: ["downtime event to production run"],
 				calculation: "Sum clipped downtime overlap only where exactly one production run matched.",
 				inputsUsed: inferredDowntime.map((signal) => ({
-					label: signal.label,
+					label: `${signal.label}; ${signal.truthLabel}; truth tier ${signal.truthTier}`,
 					value: signal.lostHours,
 				})),
 				sourceRecords: inferredDowntime.flatMap((signal) =>
@@ -126,7 +196,7 @@ export function buildOperationRootCauseEvidence(
 					"production run to one unambiguous scheduled operation",
 				],
 				inputsUsed: correlatedDowntime.map((signal) => ({
-					label: `${signal.label} candidate runs`,
+					label: `${signal.label}; ${signal.truthLabel}; truth tier ${signal.truthTier}; candidate runs`,
 					value: signal.candidateRunCount,
 				})),
 				sourceRecords: correlatedDowntime.flatMap((signal) =>
@@ -152,6 +222,7 @@ export function buildOperationRootCauseEvidence(
 						: "Recorded setup did not exceed its planned duration.",
 				evidenceLevel: "proven",
 				confidence: "high",
+				supportsCausalConclusion: overrunMinutes > 0,
 				provenFacts: [
 					`Actual setup duration is ${input.actualSetupDurationMinutes} minutes.`,
 					`Planned setup duration is ${input.estimatedSetupTimeMinutes} minutes.`,

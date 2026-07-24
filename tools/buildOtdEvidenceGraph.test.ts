@@ -127,6 +127,9 @@ function evidence(overrides: Partial<OtdRiskNarrativeEvidence> = {}): OtdRiskNar
 				lostHours: 1.5,
 				eventCount: 3,
 				source: "downtime_events",
+				captureSource: "manual",
+				truthTier: 1,
+				truthLabel: "direct manual run evidence",
 				proofStrength: "recorded",
 				observedOverlapHours: 1.5,
 				evidenceLevel: "proven",
@@ -152,6 +155,7 @@ function evidence(overrides: Partial<OtdRiskNarrativeEvidence> = {}): OtdRiskNar
 				claim: "spindle fault added 1.5 lost hours",
 				evidenceLevel: "proven",
 				confidence: "high",
+				supportsCausalConclusion: true,
 				provenFacts: ["Downtime event 99 is linked to production run 50."],
 				missingRelationships: [],
 				calculation: "sum linked downtime duration",
@@ -224,6 +228,7 @@ test("builds a dynamic work-order evidence graph with auditable claims", () => {
 		"work_order_lateness",
 		"recorded_downtime",
 		"routing_exposure",
+		"machine_contention",
 	]);
 	expect(workOrder?.riskDiagnosis).toMatchObject({
 		primaryRiskNature: "proven_cause",
@@ -269,6 +274,196 @@ test("builds a dynamic work-order evidence graph with auditable claims", () => {
 	);
 });
 
+test("turns advanced calculations into auditable, non-causal supervisor claims", () => {
+	const [workOrder] = buildOtdEvidenceGraph([
+		evidence({
+			workOrderImpact: {
+				workOrderRef: "WO-8712",
+				drivingScheduledOperationId: 2043,
+				drivingOperationImpactHours: 4.5,
+				plannedWorkOrderFinishDate: "2026-07-23T20:00:00.000Z",
+				projectedWorkOrderFinishDate: "2026-07-24T05:12:00.000Z",
+				projectedWorkOrderLateHours: 9.2,
+				flaggedOperationCount: 1,
+				routingBasis: "operation sequence",
+				relationshipStrength: "inferred",
+				counterfactualContributions: [
+					{
+						scheduledOperationId: 2043,
+						operationNumber: 30,
+						currentProjectedFinishDate: "2026-07-24T05:12:00.000Z",
+						restoredToPlanFinishDate: "2026-07-24T00:42:00.000Z",
+						recoverableDelayHours: 4.5,
+						relationshipConfidence: "low",
+					},
+				],
+			},
+			factoryRipple: {
+				drivingScheduledOperationId: 2043,
+				downstreamScheduledOperationIds: [2044],
+				downstreamOperationNumbers: [40],
+				sameMachineOperationIds: [2071],
+				affectedWorkOrderRefs: ["WO-8824"],
+				totalExposedOperations: 2,
+				relationshipConfidence: "moderate",
+			},
+			riskAcceleration: {
+				previousSnapshotTime: "2026-07-23T08:00:00.000Z",
+				currentSnapshotTime: "2026-07-23T10:00:00.000Z",
+				previousLateHours: 5.2,
+				currentLateHours: 9.2,
+				changeHours: 4,
+				elapsedHours: 2,
+				changePerElapsedHour: 2,
+				direction: "worsening",
+				confidence: "moderate",
+			},
+			probabilisticFinish: {
+				plannedFinishDate: "2026-07-23T20:00:00.000Z",
+				optimisticFinishDate: "2026-07-24T02:00:00.000Z",
+				mostLikelyFinishDate: "2026-07-24T04:00:00.000Z",
+				pessimisticFinishDate: "2026-07-24T08:00:00.000Z",
+				estimatedMissProbabilityPercent: 100,
+				method: "driver-cycle triangular approximation",
+				confidence: "low",
+				limitations: ["Driving-operation variability only."],
+			},
+			scheduleAssumptionChallenge: {
+				plannedCycleTimeMinutes: 4,
+				historicalMedianCycleTimeMinutes: 6,
+				historicalPercentile25Minutes: 5.5,
+				plannedCycleShorterThanMedianPercent: 33.3,
+				sampleSize: 12,
+				confidence: "moderate",
+			},
+			rootCauseEvidence: [
+				...evidence().rootCauseEvidence,
+				{
+					claimType: "repeated_micro_loss",
+					claim: "4 repeated small gaps account for 20 minutes outside reported machine cycle.",
+					evidenceLevel: "proven",
+					confidence: "moderate",
+					supportsCausalConclusion: false,
+					provenFacts: ["Four gaps between 3 and 10 minutes were measured."],
+					unsupportedConclusion: "A specific shop-floor condition caused the gaps.",
+					limitationReason: "The timing pattern does not identify a physical cause.",
+					missingRelationships: ["gap to classified cause"],
+					calculation: "Sum qualifying gaps.",
+					inputsUsed: [
+						{ label: "gap count", value: 4 },
+						{ label: "total minutes", value: 20 },
+					],
+					sourceRecords: [
+						{
+							recordType: "part_events",
+							relationship: "sequential completed-part events",
+						},
+					],
+					dataQualityIssues: [],
+				},
+			],
+		}),
+	]);
+
+	expect(workOrder?.candidateClaims.map((claim) => claim.type)).toEqual(
+		expect.arrayContaining([
+			"counterfactual_delay",
+			"factory_ripple",
+			"risk_acceleration",
+			"probabilistic_finish",
+			"schedule_assumption",
+			"repeated_micro_loss",
+		]),
+	);
+	expect(
+		workOrder?.candidateClaims.find((claim) => claim.type === "counterfactual_delay")?.evidence
+			.unsupportedConclusion,
+	).toContain("guaranteed");
+	expect(
+		workOrder?.candidateClaims.find((claim) => claim.type === "factory_ripple")?.evidence
+			.unsupportedConclusion,
+	).toContain("confirmed blocked");
+});
+
+test("explains exact cross-work-order repeats without equating reused route numbers", () => {
+	const [workOrder] = buildOtdEvidenceGraph([
+		evidence({
+			crossWorkOrderPattern: {
+				exactProcessPeers: [
+					{
+						workOrderRef: "WO-8713",
+						scheduledOperationId: 3043,
+						operationNumber: 30,
+						operationName: "Milling",
+						machineName: "VMC-14",
+						partNo: "PART-1",
+						projectedWorkOrderLateHours: 5,
+						hoursShort: 5.5,
+					},
+				],
+				sameOperationNumberPeers: [
+					{
+						workOrderRef: "WO-9900",
+						scheduledOperationId: 4043,
+						operationNumber: 30,
+						operationName: "Turning",
+						machineName: "CNCT-01",
+						partNo: "PART-9",
+					},
+				],
+			},
+		}),
+	]);
+
+	const pattern = workOrder?.candidateClaims.find(
+		(claim) => claim.type === "cross_work_order_pattern",
+	);
+	expect(pattern?.label).toContain("WO-8713");
+	expect(pattern?.evidence.sourceRecords).toEqual(
+		expect.arrayContaining([
+			"scheduled_operations.id=2043",
+			"scheduled_operations.id=3043",
+			"scheduled_operations.id=4043",
+		]),
+	);
+	expect(pattern?.label).toContain("4.2 more hours of projected lateness");
+	expect(pattern?.label).toContain("remaining production shortfalls differ by only about 1 hour");
+	expect(pattern?.label).toContain("shared operation alone does not explain");
+	expect(pattern?.label).toContain(
+		"those records describe different parts, processes, or machines",
+	);
+	expect(workOrder?.selectedNarrativeClaims.map((claim) => claim.type)).not.toContain(
+		"cross_work_order_pattern",
+	);
+	expect(workOrder?.narrativeBrief.relatedWorkOrderRefs).toEqual([]);
+	expect(workOrder?.narrativeBrief.portfolioPattern).toBeNull();
+});
+
+test("explains why a watch operation has not crossed the at-risk threshold", () => {
+	const [workOrder] = buildOtdEvidenceGraph([
+		evidence({
+			severity: "watch",
+			hoursShort: 1.5,
+			upcomingUnavailabilityHours: 0,
+			notStarted: false,
+			upstreamBlocked: false,
+			workOrderImpact: {
+				workOrderRef: "WO-8712",
+				drivingScheduledOperationId: 2043,
+				plannedWorkOrderFinishDate: "2026-07-23T20:00:00.000Z",
+				projectedWorkOrderFinishDate: "2026-07-23T21:30:00.000Z",
+				projectedWorkOrderLateHours: 1.5,
+				flaggedOperationCount: 1,
+			},
+		}),
+	]);
+
+	const watch = workOrder?.evidencePanels.find((panel) => panel.label === "Watch");
+	expect(watch?.calculation).toContain("hoursShort <= 2");
+	expect(watch?.calculation).toContain("It becomes at risk");
+	expect(watch?.sourceRecords).toContain("scheduled_operations.id=2043");
+});
+
 test("accepts supported work-order prose and rejects invented values", () => {
 	const graph = buildOtdEvidenceGraph([evidence()]);
 	const accepted = applyLlmWorkOrderNarratives(graph, [
@@ -277,6 +472,7 @@ test("accepts supported work-order prose and rejects invented values", () => {
 			explanation: graph[0]?.deterministicNarrative ?? "",
 		},
 	]);
+	expect(accepted.rejected).toEqual([]);
 	expect(accepted.llmNarratives).toBe(1);
 	expect(accepted.workOrders[0]?.explanationSource).toBe("llm");
 
@@ -397,6 +593,19 @@ test("allows dynamic paragraph length and rejects retired unknown-cause boilerpl
 	expect(oldBoilerplate.rejected[0]?.reason).toContain("retired generic");
 });
 
+test("rejects credentials before an LLM narrative reaches the report", () => {
+	const graph = buildOtdEvidenceGraph([evidence()]);
+	const result = applyLlmWorkOrderNarratives(graph, [
+		{
+			workOrderRef: "WO-8712",
+			explanation:
+				"Work order WO-8712 is at risk. OPENROUTER_API_KEY=sk-or-example-secret. Operation 30 remains the main concern.",
+		},
+	]);
+	expect(result.fallbackNarratives).toBe(1);
+	expect(result.rejected[0]?.reason).toContain("credential");
+});
+
 test("distinguishes measured execution from an execution-visibility risk", () => {
 	const [measured] = buildOtdEvidenceGraph([
 		evidence({ rootCauseEvidence: [], downtimeSignals: [] }),
@@ -420,7 +629,9 @@ test("distinguishes measured execution from an execution-visibility risk", () =>
 		"longer than comparable completed work",
 	);
 	expect(visibility?.riskDiagnosis.primaryRiskNature).toBe("execution_visibility");
-	expect(visibility?.riskDiagnosis.finding.finding).toContain("cannot confirm its actual pace");
+	expect(visibility?.riskDiagnosis.finding.finding).toContain(
+		"has no measured production cycle recorded yet",
+	);
 	expect(visibility?.narrativeBrief.rootCauseStatus.visibleInParagraph).toBe(false);
 	expect(measured?.deterministicNarrative).not.toBe(visibility?.deterministicNarrative);
 });
@@ -432,4 +643,43 @@ test("precomputes an auditable supervisor-friendly historical comparison", () =>
 		ratio: 2.0942,
 		calculation: "6.45 / 3.08 = 2.0942 times the historical median cycle time",
 	});
+});
+
+test("promotes measured part-to-part loss without inventing its physical cause", () => {
+	const [workOrder] = buildOtdEvidenceGraph([
+		evidence({
+			historicalComparison: null,
+			rootCauseEvidence: [
+				{
+					claimType: "cycle_elapsed_gap",
+					claim: "40% of measured part-to-part elapsed time is outside the machine-reported cycle.",
+					evidenceLevel: "proven",
+					confidence: "moderate",
+					supportsCausalConclusion: false,
+					provenFacts: [
+						"The median machine cycle is 6 minutes.",
+						"The median elapsed time is 10 minutes.",
+					],
+					unsupportedConclusion: "A specific shop-floor condition caused the elapsed gap.",
+					limitationReason: "The gap shows when time was lost but no causal event identifies why.",
+					missingRelationships: ["elapsed gap to classified causal event"],
+					calculation: "sum(elapsed - cycle) / sum(elapsed) × 100",
+					inputsUsed: [{ label: "cycle pairs", value: 8 }],
+					sourceRecords: [
+						{
+							recordType: "part_events",
+							relationship: "direct operation and production-run link",
+						},
+					],
+					dataQualityIssues: [],
+				},
+			],
+		}),
+	]);
+	expect(workOrder?.riskDiagnosis.primaryRiskNature).toBe("measured_execution");
+	expect(workOrder?.riskDiagnosis.finding.finding).toContain(
+		"40% of measured part-to-part elapsed time",
+	);
+	expect(workOrder?.riskDiagnosis.finding.finding).not.toContain("..");
+	expect(workOrder?.narrativeBrief.rootCauseStatus.status).toBe("not_established");
 });

@@ -41,6 +41,16 @@ test("forward-schedules a work order and identifies the controlling delay", () =
 		projectedStartDate: "2026-07-23T13:00:00.000Z",
 		propagatedDelayHours: 3,
 	});
+	expect(impact.counterfactualContributions).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({
+				scheduledOperationId: 10,
+				operationNumber: 10,
+				recoverableDelayHours: 3,
+				restoredToPlanFinishDate: "2026-07-23T12:00:00.000Z",
+			}),
+		]),
+	);
 });
 
 test("uses elapsed planned-start delay for not-started operations", () => {

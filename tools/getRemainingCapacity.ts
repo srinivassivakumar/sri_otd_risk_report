@@ -60,6 +60,9 @@ export interface CapacityCalendarEvidence {
 	machineUnavailableDatesExcluded: string[];
 	sourceTables: string[];
 	dataQualityIssues: string[];
+	validationStatus?: "valid" | "suspect" | "invalid";
+	confidence?: "high" | "moderate" | "low";
+	snapshotTime?: string;
 }
 
 export function minutesBetween(a: Date, b: Date): number {
@@ -290,7 +293,11 @@ export const getRemainingCapacity = defineTool({
 					holidayDatesExcluded: [],
 					machineUnavailableDatesExcluded: [],
 					sourceTables: [],
-					dataQualityIssues: ["capacity window is empty or reversed"],
+					dataQualityIssues: [
+						"planned capacity window has closed; no production time remains before the deadline",
+					],
+					validationStatus: "valid",
+					confidence: "high",
 				} satisfies CapacityCalendarEvidence,
 			};
 		}
@@ -378,16 +385,24 @@ export const getRemainingCapacity = defineTool({
 
 		const timezone = calendars[0]?.timezone ?? "UTC";
 		const dataQualityIssues = [
+			...(shifts.length === 0 ? ["no active shifts are configured"] : []),
+			...(breakRows.length === 0 && globalBreaks.length === 0
+				? ["no active shift or organization break records are configured"]
+				: []),
 			...(calendars.length === 0
 				? ["no effective holiday calendar; UTC and no weekly-off/holiday exclusions used"]
 				: []),
 			...(new Set(calendars.map((calendar) => calendar.timezone)).size > 1
 				? ["effective calendars use different timezones; newest calendar timezone used"]
 				: []),
+			...(calendars.length > 0 && timezone !== "Asia/Kolkata"
+				? [`effective calendar timezone is ${timezone}, expected Asia/Kolkata`]
+				: []),
 		];
 		const weeklyOffDatesExcluded: string[] = [];
 		const holidayDatesExcluded: string[] = [];
 		const machineUnavailableDatesExcluded: string[] = [];
+		const uncoveredCalendarDates: string[] = [];
 		let totalMinutes = 0;
 		let day = addLocalDays(localDateStr(windowStart, timezone), -1);
 		const finalDay = localDateStr(windowEnd, timezone);
@@ -403,6 +418,7 @@ export const getRemainingCapacity = defineTool({
 			const isHoliday =
 				calendar !== undefined && (holidaysByCalendar.get(calendar.id)?.has(day) ?? false);
 			const isUnavailable = unavailabilityDates.has(day);
+			if (calendar === undefined) uncoveredCalendarDates.push(day);
 
 			if (isWeeklyOff) weeklyOffDatesExcluded.push(day);
 			if (isHoliday) holidayDatesExcluded.push(day);
@@ -420,8 +436,23 @@ export const getRemainingCapacity = defineTool({
 			}
 			day = addLocalDays(day, 1);
 		}
+		if (uncoveredCalendarDates.length > 0) {
+			dataQualityIssues.push(
+				`${new Set(uncoveredCalendarDates).size} local dates are not covered by an effective holiday calendar`,
+			);
+		}
+		if (calendars.length > 0 && rules.length === 0) {
+			dataQualityIssues.push("effective holiday calendar has no weekly-off rules");
+		}
 
 		const hours = Math.max(0, Math.round((totalMinutes / 60) * 100) / 100);
+		const validationStatus =
+			shifts.length === 0 || calendars.length === 0 || uncoveredCalendarDates.length > 0
+				? "invalid"
+				: dataQualityIssues.length > 0
+					? "suspect"
+					: "valid";
+		const [snapshot] = await sql`SELECT transaction_timestamp() AS snapshot_time`;
 		return {
 			remainingAvailableHours: hours,
 			calendarEvidence: {
@@ -443,6 +474,16 @@ export const getRemainingCapacity = defineTool({
 					"machine_unavailabilities",
 				],
 				dataQualityIssues,
+				validationStatus,
+				confidence:
+					validationStatus === "valid"
+						? "high"
+						: validationStatus === "suspect"
+							? "moderate"
+							: "low",
+				snapshotTime: snapshot?.snapshot_time
+					? new Date(String(snapshot.snapshot_time)).toISOString()
+					: undefined,
 			} satisfies CapacityCalendarEvidence,
 		};
 	},

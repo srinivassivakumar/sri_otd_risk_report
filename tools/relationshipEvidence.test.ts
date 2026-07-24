@@ -40,3 +40,19 @@ test("prevents inferred evidence from receiving high confidence", () => {
 		}),
 	).toThrow("cannot have high confidence");
 });
+
+test("prevents inferred evidence from supporting causal wording", () => {
+	const errors = validateRelationshipEvidence({
+		claimType: "machine_state",
+		claim: "A stopped state overlapped the operation.",
+		evidenceLevel: "inferred",
+		confidence: "moderate",
+		supportsCausalConclusion: true,
+		provenFacts: ["The state was recorded."],
+		missingRelationships: [],
+		inputsUsed: [],
+		sourceRecords: [],
+		dataQualityIssues: [],
+	});
+	expect(errors).toContain("inferred evidence cannot support a causal conclusion.");
+});
