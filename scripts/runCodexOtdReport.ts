@@ -19,8 +19,21 @@ function readOption(args: string[], name: string): string | undefined {
 function compactEvidence(
 	evidence: Awaited<ReturnType<typeof prepareOrganizationRiskReport>>["workOrderEvidence"][number],
 ) {
-	const { whyNow: _whyNow, ...supervisorBrief } = evidence.narrativeBrief;
-	return supervisorBrief;
+	const {
+		confidence: _confidence,
+		outcome,
+		diagnosis,
+		approvedClaims,
+		...supervisorBrief
+	} = evidence.narrativeBrief;
+	const { confidence: _outcomeConfidence, ...outcomeWithoutConfidence } = outcome;
+	const { confidence: _diagnosisConfidence, ...diagnosisWithoutConfidence } = diagnosis;
+	return {
+		...supervisorBrief,
+		outcome: outcomeWithoutConfidence,
+		diagnosis: diagnosisWithoutConfidence,
+		approvedClaims: approvedClaims.map(({ confidence: _claimConfidence, ...claim }) => claim),
+	};
 }
 
 const responseSchema = {
@@ -49,10 +62,11 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 		throw new Error("--organization-id must be a positive integer.");
 	}
 	const model = readOption(args, "--model") ?? process.env.CODEX_OTD_MODEL ?? "gpt-5.6-sol";
-	const sampleWorkOrders = Number(readOption(args, "--sample-work-orders") ?? "0");
+	const sampleWorkOrders = Number(readOption(args, "--sample-work-orders") ?? "5");
 	if (!Number.isInteger(sampleWorkOrders) || sampleWorkOrders < 0) {
 		throw new Error("--sample-work-orders must be a non-negative integer.");
 	}
+	const workOrderLimit = Math.min(sampleWorkOrders === 0 ? 5 : sampleWorkOrders, 5);
 	const workOrderRefs = (readOption(args, "--work-order-refs") ?? "")
 		.split(",")
 		.map((value) => value.trim())
@@ -63,7 +77,6 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 	const projectRoot = resolve(import.meta.dir, "..");
 	const prepared = await prepareOrganizationRiskReport({
 		organizationId,
-		workOrderLimit: sampleWorkOrders > 0 ? sampleWorkOrders : undefined,
 		workOrderRefs: workOrderRefs.length > 0 ? workOrderRefs : undefined,
 	});
 	if (prepared.dataSource) {
@@ -71,34 +84,62 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 			`Verified data source: ${prepared.dataSource.configuredHost}/${prepared.dataSource.database}; organization ${prepared.dataSource.organizationId} — ${prepared.dataSource.organizationName}; user ${prepared.dataSource.user}; read-only repeatable-read snapshot ${prepared.dataSource.snapshotTime}`,
 		);
 	}
+	const atRiskEvidence = prepared.workOrderEvidence.filter(
+		(evidence) => evidence.severity === "at risk",
+	);
 	if (workOrderRefs.length > 0) {
-		const found = new Set(prepared.workOrderEvidence.map((evidence) => evidence.workOrderRef));
+		const found = new Set(atRiskEvidence.map((evidence) => evidence.workOrderRef));
 		const missing = workOrderRefs.filter((workOrderRef) => !found.has(workOrderRef));
 		if (missing.length > 0) {
 			throw new Error(
-				`Requested work orders were not found among the current open risks: ${missing.join(", ")}.`,
+				`Requested work orders were not found among the current at-risk work orders: ${missing.join(", ")}.`,
 			);
 		}
 	}
-	const promptEvidence = prepared.workOrderEvidence.map(compactEvidence);
+	const selectedEvidence = atRiskEvidence.slice(0, workOrderLimit);
+	if (selectedEvidence.length === 0) {
+		throw new Error("No at-risk work orders are available for the Codex report.");
+	}
+	const selectedWorkOrderRefs = new Set(selectedEvidence.map((evidence) => evidence.workOrderRef));
+	const selectedRows = prepared.rows.filter(
+		(row) => row.severity === "at risk" && selectedWorkOrderRefs.has(row.workOrderRef),
+	);
+	const promptEvidence = selectedEvidence.map(compactEvidence);
 	const prompt = [
 		"You are writing a manufacturing OTD risk report for an experienced factory supervisor.",
 		"Trusted TypeScript tools have already calculated and classified all values and relationships.",
 		"For each supplied work order, write one connected shop-floor paragraph.",
-		"Use one connected paragraph of three to six short sentences in plain shop-floor English.",
-		"Use this information order: delivery effect; the driving operation and concrete evidence; the effect on the rest of this work order; then the data basis or important distinction.",
+		"Match the depth and decision value of a strong daily production briefing, using one connected paragraph of normally six or seven short sentences when enough distinct evidence is supplied.",
+		"Use this information order when evidence is available: immediate schedule problem at the driving operation; quantified pace, capacity, or missed-start evidence; valid historical comparison; downstream routing exposure; specific same-machine contention; projected work-order delivery effect; then the important data-basis distinction.",
+		"Do not force a slot when its approved evidence is absent. A shorter paragraph is better than invented or repetitive detail.",
+		"Name the supplied operation, machine, downstream operations, competing work orders, and useful measurements so a supervisor can see exactly where the pressure sits.",
+		"Treat whyNow as the urgency statement and use it when it adds information beyond the outcome.",
 		"Explain the issue directly without naming internal diagnosis categories such as routing exposure, measured execution, planning-assumption risk, or execution visibility.",
 		"Use only the approved supervisor briefs and preserve their presentation-ready labels and values exactly.",
 		"Do not expose internal scheduled-operation IDs, raw ISO timestamps, formulas, remaining quantities, rates, sample sizes, or low-level calculation inputs.",
 		"Use no more than four decision-relevant metrics in each paragraph.",
 		"Use cautious wording for relationships marked inferred.",
+		"Never say a downstream operation is waiting, blocked, or unable to start unless the approved brief proves that relationship; otherwise say it may inherit or is exposed to the delay.",
+		"Never say overlapping operations need the machine at the same time; say their planned windows overlap unless actual dispatch readiness and machine occupation are proven.",
 		"Use longer or shorter for cycle duration, and slower, faster, or below pace for production rate.",
 		"Say estimated whenever the brief marks remaining duration as estimated.",
+		"When a production start is missing, say no linked production start or no linked production run. Never claim the machine did not produce when unlinked machine activity is supplied.",
+		"When unlinked machine activity is supplied, explain that the machine recorded part events but they cannot be attributed to this operation or work order.",
+		"For a missed start, use the supplied cause review: state recorded weekly-off or holiday conflicts directly; treat unlinked machine downtime and stale paused runs only as possible contributors; and say when the prior completed run ended early enough that a prior-job overrun is unsupported.",
+		"Never infer operator absence from a missing production start. An operator assignment does not prove attendance, and unavailable attendance or leave evidence cannot prove either presence or absence.",
+		"When diagnosis.type is execution_visibility, explicitly say that no measured production cycle is available; describing unusable time logs or planned cycle time alone is not enough.",
 		"Use the supplied data-basis sentence to explain whether the calculation uses recorded production or planned cycle time; do not display confidence grades in the paragraph.",
 		"Do not add a generic unknown-cause sentence. Mention root-cause uncertainty only when rootCauseStatus.visibleInParagraph is true and it changes interpretation.",
+		"When rootCauseStatus.visibleInParagraph is true, include its specific summary in plain language. Do not omit it: the supervisor must be able to distinguish a proven schedule reason from an unproven physical cause.",
 		"Never invent a cause, value, relationship, recommendation, or recovery effect.",
 		"Do not repeat a fixed template. Make each paragraph reflect the evidence that is distinctive for that work order.",
 		"The paragraph must first explain this work order's own problem, evidence, and operational effect.",
+		"Do not present projected lateness as a standalone number. Every work-order paragraph must connect it to strongestEvidence and importantDistinction so it answers: what condition creates the schedule risk, what records support it, and what remains unproven.",
+		"For missed starts, name the strongest supported calendar, prior-job, downtime, machine-activity, or staffing finding supplied. For capacity shortfalls, explain the remaining production basis and whether it uses measured or planned cycle time. For upstream exposure, name the open earlier step and preserve the routing-inference limitation.",
+		"Use an explicit evidence bridge such as because, which means, or therefore. Never manufacture a physical cause merely to make the explanation sound complete.",
+		"Never say delay is inherited, transferred, or currently blocking a later operation without a confirmed predecessor relationship and supporting planned dates. Future open work is exposure only.",
+		"When the outcome has no late-hour value, explicitly say that a work-order late-hour total was not calculated because routing and parallel-operation relationships are unconfirmed. Never create a substitute number.",
+		"Never attribute a complete work-order delay to one operation when the approved evidence supplies only a partial operation impact.",
 		"Portfolio comparisons are optional supporting context only. Never make another work order the main subject and never let a comparison replace this work order's driver or downstream effect.",
 		"If portfolioPattern is null, do not compare this work order with another work order.",
 		"Do not use the phrases main concern, largest calculated effect, or creates the largest effect.",
@@ -113,7 +154,7 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 	await writeFile(schemaPath, JSON.stringify(responseSchema), "utf8");
 
 	console.log(
-		`Generating ${prepared.workOrderEvidence.length} work-order narratives with Codex model ${model}...`,
+		`Generating ${selectedEvidence.length} at-risk work-order explanations with Codex model ${model}...`,
 	);
 	const child = Bun.spawn(
 		[
@@ -153,10 +194,7 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 		const parsed = JSON.parse(await readFile(responsePath, "utf8")) as {
 			narratives?: Array<{ workOrderRef: string; explanation: string }>;
 		};
-		const applied = applyLlmWorkOrderNarratives(
-			prepared.workOrderEvidence,
-			parsed.narratives ?? [],
-		);
+		const applied = applyLlmWorkOrderNarratives(selectedEvidence, parsed.narratives ?? []);
 		const auditPath = `${outputPath}.audit.json`;
 		await writeFile(
 			auditPath,
@@ -181,7 +219,7 @@ export async function runCodexOtdReport(args = process.argv.slice(2)): Promise<n
 		}
 		await generateRiskHtml(
 			organizationId,
-			prepared.rows,
+			selectedRows,
 			outputPath,
 			{
 				executionMode: "llm",

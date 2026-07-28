@@ -202,7 +202,7 @@ export const getOperationProgress = defineTool({
 		const dataQualityIssues: string[] = [];
 		if (quantityProduced === 0) dataQualityIssues.push("no produced quantity recorded");
 		if (avgCycleTimeSeconds === null) dataQualityIssues.push("no observed cycle time");
-		if (actualStartTime === null) dataQualityIssues.push("no actual start time");
+		if (actualStartTime === null) dataQualityIssues.push("no linked production-run start time");
 		dataQualityIssues.push(...cycleQuality.issues);
 		if (zeroDurationLogs > 0) {
 			dataQualityIssues.push(`${zeroDurationLogs} production time logs have zero duration`);

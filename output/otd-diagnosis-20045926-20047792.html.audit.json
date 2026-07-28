@@ -1,0 +1,17 @@
+{
+  "model": "codex/gpt-5.6-sol",
+  "narrativesReturned": 2,
+  "llmNarrativesAccepted": 2,
+  "fallbackNarratives": 0,
+  "rejected": [],
+  "narratives": [
+    {
+      "workOrderRef": "20045926",
+      "explanation": "Operation 40 has work remaining after its planned finish, exposing later routing work to a possible schedule overrun. Operation 40 on CNCT-04 still needs about 31.1 hours of production after its planned finish. Work order 20045926 is expected to finish about 144.2 hours late. Operation 50 comes next in the routing and may inherit this delay if Operation 40 does not finish. The remaining production time is supported by observed execution, but the exact work-order delay and downstream effect remain less certain because the routing order is inferred."
+    },
+    {
+      "workOrderRef": "20047792",
+      "explanation": "The schedule shows a major risk for Operation 50, but live production evidence cannot confirm its actual pace. Operation 50 on VMC-25 is estimated to still need about 30 hours of production after its planned finish. Work order 20047792 is expected to finish about 247.1 hours late. The projected work-order delay is therefore a planning-based warning, not measured proof of poor production performance."
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+export const OTD_RISK_CALCULATION_VERSION = "independent-operation-bounds-v2";
+
 export interface OtdRiskSnapshotItem {
 	workOrderRef: string;
 	projectedLateHours: number | null;
@@ -11,6 +13,7 @@ export interface OtdRiskSnapshotItem {
 
 export interface OtdRiskSnapshot {
 	capturedAt: string;
+	calculationVersion?: string;
 	items: OtdRiskSnapshotItem[];
 }
 

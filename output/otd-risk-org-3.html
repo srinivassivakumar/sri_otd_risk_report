@@ -16,11 +16,18 @@
     .subtitle { color: #5b6472; margin-top: 0.4rem; line-height: 1.4; }
 	.run-metadata { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; margin-bottom: 1rem; padding: 1rem 1.25rem; }
 	.run-metadata h2 { color: #0f172a; font-size: 1rem; margin-bottom: 0.75rem; }
-	.metadata-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+	.metadata-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
 	.metadata-item { min-width: 0; }
 	.metadata-label { color: #667085; display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 0.2rem; text-transform: uppercase; }
 	.metadata-value { color: #1d2939; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
-    .machine-section { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1rem; overflow: hidden; }
+    .machine-section { background: #fff; border: 1px solid #d8dde6; border-radius: 8px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 1rem; overflow: visible; }
+    .work-order-section { background: #fff; border: 1px solid #d8dde6; border-radius: 10px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); margin-bottom: 1.25rem; overflow: visible; }
+    .work-order-header { align-items: flex-start; border-bottom: 1px solid #e4e7ec; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem 1.25rem; }
+    .work-order-title-line { align-items: center; display: flex; flex-wrap: wrap; gap: 0.65rem; }
+    .work-order-name { color: #0f172a; font-size: 1.1rem; }
+    .work-order-metrics { align-items: flex-end; color: #475467; display: flex; flex-direction: column; font-size: 0.78rem; gap: 0.2rem; text-align: right; }
+    .work-order-summary { background: #f8fafc; border-bottom: 1px solid #e4e7ec; padding: 1rem 1.25rem; }
+    .work-order-summary p { font-size: 0.95rem; line-height: 1.65; }
     .machine-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 0.75rem; border-bottom: 1px solid #edf1f5; }
     .machine-name { font-size: 1.1rem; line-height: 1.2; color: #0f172a; }
     .operation-count { font-size: 0.875rem; color: #667085; margin-top: 0.25rem; }
@@ -36,6 +43,26 @@
     .op-name { width: 13rem; }
     .planned-finish, .projected-finish { width: 8.5rem; white-space: nowrap; }
     .explanation { width: auto; }
+    .evidence-trigger { color: #344054; display: inline; }
+    .evidence-button { appearance: none; background: transparent; border: 0; border-bottom: 1px solid #475467; color: inherit; cursor: pointer; font: inherit; margin: 0; padding: 0; text-align: inherit; }
+    .evidence-button:focus-visible { border-radius: 2px; outline: 2px solid #1570ef; outline-offset: 2px; }
+    .evidence-popover { align-items: center; background: rgba(15, 23, 42, 0.62); color: #fff; display: none; font-size: 0.82rem; inset: 0; justify-content: center; line-height: 1.55; padding: 1rem; position: fixed; white-space: normal; z-index: 2147483647; }
+    .evidence-popover.is-visible { display: flex; }
+    .evidence-dialog-card { background: #101828; border: 1px solid #344054; border-radius: 10px; box-shadow: 0 20px 48px rgba(15,23,42,0.45); display: block; max-height: calc(100vh - 2rem); max-width: 42rem; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; width: 100%; }
+    .evidence-dialog-header { align-items: center; border-bottom: 1px solid #344054; display: flex; font-size: 0.95rem; justify-content: space-between; margin-bottom: 0.85rem; padding-bottom: 0.7rem; }
+    .evidence-close { appearance: none; background: #fff; border: 0; border-radius: 6px; color: #101828; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 700; padding: 0.4rem 0.7rem; }
+    .evidence-close:hover { background: #eaecf0; }
+    body.evidence-dialog-open { overflow: hidden; }
+    .evidence-section { display: block; margin-bottom: 0.55rem; white-space: pre-line; }
+    .evidence-section:last-child { margin-bottom: 0; }
+    .evidence-title { color: #fed7aa; display: block; font-weight: 700; margin-bottom: 0.15rem; }
+    .evidence-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.7rem; }
+    .evidence-badge { background: #344054; border: 1px solid #667085; border-radius: 999px; color: #fff; display: inline-flex; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.02em; padding: 0.18rem 0.45rem; text-transform: uppercase; }
+    .evidence-badge-proven { background: #05603a; border-color: #12b76a; }
+    .evidence-badge-recorded { background: #175cd3; border-color: #53b1fd; }
+    .evidence-badge-inferred { background: #854a0e; border-color: #f79009; }
+    .evidence-badge-correlated { background: #7a2e0e; border-color: #f97066; }
+    .evidence-badge-unavailable { background: #475467; border-color: #98a2b3; }
     .severity-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 5.5rem; padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
     .severity-at-risk { background: #fee4e2; color: #b42318; }
     .severity-watch { background: #fef0c7; color: #b54708; }
@@ -77,988 +104,532 @@
   <div class="page">
   <header>
     <h1>OTD Risk Report</h1>
-    <p class="subtitle">Organization 3 — 63 flagged operations across 12 machines</p>
+    <p class="subtitle">Organization 3 — 11 flagged operations across 6 machines</p>
   </header>
 	<section class="run-metadata" aria-label="Agent run details">
 	  <h2>Agent run details</h2>
 	  <div class="metadata-grid">
 	    <div class="metadata-item"><span class="metadata-label">Mode</span><span class="metadata-value">llm</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Model</span><span class="metadata-value">openrouter/deepseek/deepseek-v4-pro</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Tools used</span><span class="metadata-value">prepareOtdRiskReport, generateOtdRiskHtml</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Model</span><span class="metadata-value">codex/gpt-5.6-sol</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Model runtime</span><span class="metadata-value">Codex CLI</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Tools used</span><span class="metadata-value">prepareOtdEvidenceGraph, generateOtdRiskHtml, verifyDataSource, validateOperationPlanValues, getOpenOperations, getOperationProgress, assessCycleValueQuality, classifyDurationRecord, getRemainingCapacity, getUpstreamChainStatus, getUpcomingUnavailability, assessOperationRisks, getHistoricalComparableRuns, getDowntimeCauseSignals, getOperationExecutionEvidence, detectProductionLinkageGap, summarizeCycleFlow, validateTelemetryProvenance, buildRoutingContext, buildMachineContentionContext, buildWorkOrderImpact, buildWorkOrderDelayBreakdown, buildOperationRootCauseEvidence, buildCounterfactualDelayContribution, buildFactoryRippleMap, buildCrossWorkOrderPatterns, buildRiskAcceleration, buildProbabilisticFinishWindow, buildScheduleAssumptionChallenge, detectRepeatedMicroLosses, classifyDowntimeTruthTier, classifyOtdRiskDiagnosis, selectOtdSupervisorInsights, buildSupervisorMetricPresentations</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Skills used</span><span class="metadata-value">otd-risk-assessment, otd-risk-narrative</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Narratives</span><span class="metadata-value">58 LLM-authored, 5 fallback</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Data source</span><span class="metadata-value">db.mexotech.app / machinezen</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Organization</span><span class="metadata-value">Cyient DLM Limited (3)</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Database user</span><span class="metadata-value">mzagent_ro</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Database mode</span><span class="metadata-value">Read only · repeatable read</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Snapshot time</span><span class="metadata-value">27 Jul 2026, 14:49 GMT+5:30</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Source verification</span><span class="metadata-value">Verified</span></div>
 	  </div>
 	</section>
   
-    <section class="machine-section">
-      <div class="machine-header">
+    <section class="work-order-section" data-work-order="20047845">
+      <div class="work-order-header">
         <div>
-          <h2 class="machine-name">CNCT-02</h2>
-          <p class="operation-count">4 flagged operations</p>
+          <div class="work-order-title-line">
+            <h2 class="work-order-name"><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047845">Work order 20047845</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047845"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 168.8 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 4 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1936
+Table: scheduled_operations | Row ID: 1937
+Table: scheduled_operations | Row ID: 1938
+Table: scheduled_operations | Row ID: 1935</span></span></span></span></h2>
+            <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for At risk"><span class="severity-badge severity-at-risk">At risk</span></button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for At risk"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Marks a schedule condition that has crossed an at-risk rule.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>The recorded inputs place Operation 40 in the at-risk category.</span><span class="evidence-section"><span class="evidence-title">Current state</span>At risk now.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Hours Short: 60 — Extra production hours needed beyond the time still available.
+Not Started: false — Whether the planned start passed without a linked production-run start.
+Upstream Blocked: false — Whether an earlier unfinished operation may prevent this one from progressing.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935</span></span></span></span>
+          </div>
         </div>
-        <span class="machine-count">4</span>
+        <div class="work-order-metrics">
+          <span><strong><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 168.8 hours late">About 168.8 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 168.8 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 108.83 hours have already accumulated against its planned finish, 60 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 168.8 hours
+Planned work-order finish: 22 Jul 2026, 20:29 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 29 Jul 2026, 21:19 UTC
+Delay already accumulated: 108.83 hours
+Possible delay from remaining routing: 60 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 168.83 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-22T20:29:04.720Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-29T21:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1935 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 12.47 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.
+Operation: 40: processing 60h, waiting 0h, confirmed unavailability 0h, contribution 60h — The operation value used for this result.
+Operation: 60: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.
+Operation: 70: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047845
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047845
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span></strong> projected late</span>
+        </div>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045926</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">15 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is upstream blocked. It also has a shortfall of 12.47 hours.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045927</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">16 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start date and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045928</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">18 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start and is upstream blocked, both independently decisive at-risk flags. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045929</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
+      <div class="work-order-summary">
+        <p><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 40">Operation 40</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 40"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Restoring only this operation to its planned finish improves the calculated work-order finish by 12.5 hours, the largest improvement among its open operations; Operation 50, Operation 60 and Operation 70 appears later in the route.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 7 of 19 produced; 60 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-20 — The machine name value used for this result.
+Downstream Operation Numbers: 50, 60, 70 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span> MILLING on <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for VMC-20">VMC-20</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for VMC-20"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Assigned machine for the MILLING work in Operation 40.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Operation 40 depends on usable capacity on this machine to progress.</span><span class="evidence-section"><span class="evidence-title">Current state</span>No additional machine constraint is proven by the supplied evidence.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Overlapping Operations: 0 — The overlapping operations value used for this result.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: scheduled_operations | Lookup column: assigned_machine_id | Lookup value: 18
+Table: machines | Lookup column: name | Lookup value: VMC-20</span></span></span></span> is past its planned finish, with no scheduled time left before plan and an estimated <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 60 hours of production">about 60 hours of production</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 60 hours of production"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The operation still has unfinished production, but no usable capacity remains before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>projected_remaining_production_hours - remaining_available_capacity_hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Remaining Quantity: 12 — Units still needed to reach the target.
+Planned Rate Estimate: 0.2 — The planned rate estimate value used for this result.
+Cycle Time Source: estimated — Whether cycle time came from live production, history, or the plan.
+Remaining Available Hours: 0 — Usable machine hours left after shifts, breaks, holidays, and closures.
+Calendar Timezone: UTC — Local factory timezone used for dates and shifts.
+Calendar Ids: none — Factory calendars used to identify working and non-working days.
+Shift Ids: none — Factory shifts included in available working time.
+Shift Breaks Applied: 0 — Shift breaks removed from available working time.
+Global Breaks Applied: 0 — Factory-wide breaks removed from available working time.
+Weekly Off Dates Excluded: none — Regular weekly non-working dates removed from capacity.
+Holiday Dates Excluded: none — Holiday dates removed from available capacity.
+Machine Unavailable Dates Excluded: none — Dates when the assigned machine cannot be used.
+Hours Short: 60 — Extra production hours needed beyond the time still available.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: production_runs | Lookup column: scheduled_operation_id | Lookup value: 1935</span></span></span></span> still required. That capacity shortfall means <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047845">work order 20047845</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047845"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 168.8 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 4 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1936
+Table: scheduled_operations | Row ID: 1937
+Table: scheduled_operations | Row ID: 1938
+Table: scheduled_operations | Row ID: 1935</span></span></span></span> is expected to finish <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 168.8 hours late">about 168.8 hours late</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 168.8 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 108.83 hours have already accumulated against its planned finish, 60 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 168.8 hours
+Planned work-order finish: 22 Jul 2026, 20:29 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 29 Jul 2026, 21:19 UTC
+Delay already accumulated: 108.83 hours
+Possible delay from remaining routing: 60 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 168.83 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-22T20:29:04.720Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-29T21:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1935 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 12.47 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.
+Operation: 40: processing 60h, waiting 0h, confirmed unavailability 0h, contribution 60h — The operation value used for this result.
+Operation: 60: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.
+Operation: 70: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047845
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047845
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span>. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 50">Operation 50</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 50"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20047845.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 19 produced</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-25 — The machine name value used for this result.
+Downstream Operation Numbers: 60, 70 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1936
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span>, <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 60">Operation 60</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 60"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20047845.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 19 produced</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 60 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-25 — The machine name value used for this result.
+Downstream Operation Numbers: 70 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1937
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span> and <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 70">Operation 70</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 70"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20047845.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 19 produced</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 70 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-25 — The machine name value used for this result.
+Downstream Operation Numbers: none — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1938
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span> follow in the routing and may inherit the delay if Operation 40 does not finish. The schedule calculation indicates that <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for restoring Operation 40 to plan reduces projected lateness by about 12.5 hours">restoring Operation 40 to plan reduces projected lateness by about 12.5 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for restoring Operation 40 to plan reduces projected lateness by about 12.5 hours"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>This is the marginal work-order finish effect of the current driving operation.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Current projected work-order finish: 29 Jul 2026, 21:19 UTC
+Projected finish after restoring only Operation 40 to plan: 29 Jul 2026, 08:51 UTC
+Recoverable delay = (current projected finish - restored projected finish) ÷ 3,600,000 milliseconds per hour
+(2026-07-29T21:19:00.000Z - 2026-07-29T08:51:00.000Z) ÷ 3,600,000 = 12.5 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Current Projected Finish: 2026-07-29T21:19:00.000Z — The work-order finish calculated with the current delay.
+Restored To Plan Finish: 2026-07-29T08:51:00.000Z — The work-order finish recalculated after restoring this operation to plan.
+Recoverable Delay Hours: 12.47 — The calculated difference between the current and restored finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1935
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047845</span></span></span></span>, although that relationship is inferred. No measured production cycle is available because one production time log has zero duration and another appears stale and unclosed. The records prove the shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production.</p>
+      </div>
     </section>
-    <section class="machine-section">
-      <div class="machine-header">
+    <section class="work-order-section" data-work-order="20045926">
+      <div class="work-order-header">
         <div>
-          <h2 class="machine-name">VMC-20</h2>
-          <p class="operation-count">2 flagged operations</p>
+          <div class="work-order-title-line">
+            <h2 class="work-order-name"><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20045926">Work order 20045926</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20045926"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part EH59000233-001-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 220.2 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: EH59000233-001-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Row ID: 1327</span></span></span></span></h2>
+            <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for At risk"><span class="severity-badge severity-at-risk">At risk</span></button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for At risk"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Marks a schedule condition that has crossed an at-risk rule.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>The recorded inputs place Operation 40 in the at-risk category.</span><span class="evidence-section"><span class="evidence-title">Current state</span>At risk now.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Hours Short: 86.59 — Extra production hours needed beyond the time still available.
+Not Started: false — Whether the planned start passed without a linked production-run start.
+Upstream Blocked: false — Whether an earlier unfinished operation may prevent this one from progressing.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281</span></span></span></span>
+          </div>
         </div>
-        <span class="machine-count">2</span>
+        <div class="work-order-metrics">
+          <span><strong><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 220.2 hours late">About 220.2 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 220.2 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 133.59 hours have already accumulated against its planned finish, 86.6 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. A 0.01-hour overlap adjustment prevents shared time from being counted twice. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 220.2 hours
+Planned work-order finish: 21 Jul 2026, 19:43 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 30 Jul 2026, 23:54 UTC
+Delay already accumulated: 133.59 hours
+Possible delay from remaining routing: 86.6 hours
+Overlap adjustment: -0.01 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 220.18 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-21T19:43:32.159Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-30T23:54:17.712Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1281 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 74.1 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 12.48h, waiting 0h, confirmed unavailability 0h, contribution 12.48h — The operation value used for this result.
+Operation: 40: processing 86.6h, waiting 0h, confirmed unavailability 0h, contribution 86.6h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20045926
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20045926
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20045926
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20045926</span></span></span></span></strong> projected late</span>
+        </div>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047813</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">17 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency and is 9 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047845</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">26 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is 95 hours short of its scheduled cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
+      <div class="work-order-summary">
+        <p><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 40">Operation 40</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 40"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Shapes part EH59000233-001-MC by rotating it against a cutting tool.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Restoring only this operation to its planned finish improves the calculated work-order finish by 74.1 hours, the largest improvement among its open operations; Operation 50 appears later in the route.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 17 of 306 produced; 86.59 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: TURNING — The operation name value used for this result.
+Machine Name: CNCT-04 — The machine name value used for this result.
+Downstream Operation Numbers: 50 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20045926</span></span></span></span> TURNING on <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for CNCT-04">CNCT-04</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for CNCT-04"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Assigned machine for the TURNING work in Operation 40.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Operation 40 depends on usable capacity on this machine to progress.</span><span class="evidence-section"><span class="evidence-title">Current state</span>No additional machine constraint is proven by the supplied evidence.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: TURNING — The operation name value used for this result.
+Overlapping Operations: 0 — The overlapping operations value used for this result.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Lookup column: assigned_machine_id | Lookup value: 12
+Table: machines | Lookup column: name | Lookup value: CNCT-04</span></span></span></span> is past its planned finish and is advancing slower than the controller-reported cycle suggests. Recorded production shows that <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for 52.8% of measured part-to-part elapsed time is outside the machine-reported cycle.">52.8% of measured part-to-part elapsed time is outside the machine-reported cycle.</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for 52.8% of measured part-to-part elapsed time is outside the machine-reported cycle."><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Calculated</span></span><span class="evidence-section"><span class="evidence-title">Why</span>52.8% of measured part-to-part elapsed time is outside the machine-reported cycle.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Aggregate unexplained gap share = sum(max(0, part-to-part elapsed time - machine cycle time)) / sum(part-to-part elapsed time) × 100.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Sequential: cycle pairs 4 — The sequential value used for this result.
+Median: machine cycle minutes 17.98 — The median value used for this result.
+Median: part-to-part elapsed minutes 30.96 — The median value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-27T11:43:43.620Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-27T11:25:13.617Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-11T08:10:58.634Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-11T07:36:43.619Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-11T07:09:03.618Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-11T05:18:23.617Z: direct telemetry linked to the scheduled operation
+Table: part_events | Lookup column: key | Lookup value: organization_id=cyient, machine_id=CNCT-04, sample_time=2026-06-11T04:38:58.617Z: direct telemetry linked to the scheduled operation</span></span></span></span> This difference is measured between sequential completed-part events and the controller-reported cycle, which means the slowdown is supported by production records. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 50">Operation 50</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 50"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Shapes part EH59000233-001-MC by rotating it against a cutting tool.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20045926.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 4 of 306 produced; 12.49 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: TURNING — The operation name value used for this result.
+Machine Name: CNCT-02 — The machine name value used for this result.
+Downstream Operation Numbers: none — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1327
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20045926</span></span></span></span> follows in the routing and may inherit the delay if Operation 40 does not finish. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20045926">Work order 20045926</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20045926"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part EH59000233-001-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 220.2 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: EH59000233-001-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Row ID: 1327</span></span></span></span> is expected to finish <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 220.2 hours late">about 220.2 hours late</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 220.2 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 133.59 hours have already accumulated against its planned finish, 86.6 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. A 0.01-hour overlap adjustment prevents shared time from being counted twice. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 220.2 hours
+Planned work-order finish: 21 Jul 2026, 19:43 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 30 Jul 2026, 23:54 UTC
+Delay already accumulated: 133.59 hours
+Possible delay from remaining routing: 86.6 hours
+Overlap adjustment: -0.01 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 220.18 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-21T19:43:32.159Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-30T23:54:17.712Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1281 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 74.1 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 12.48h, waiting 0h, confirmed unavailability 0h, contribution 12.48h — The operation value used for this result.
+Operation: 40: processing 86.6h, waiting 0h, confirmed unavailability 0h, contribution 86.6h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20045926
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20045926
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20045926
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20045926</span></span></span></span>, while the inferred schedule comparison shows that <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for restoring Operation 40 to plan reduces projected lateness by about 74.1 hours">restoring Operation 40 to plan reduces projected lateness by about 74.1 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for restoring Operation 40 to plan reduces projected lateness by about 74.1 hours"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>This is the marginal work-order finish effect of the current driving operation.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Current projected work-order finish: 30 Jul 2026, 23:54 UTC
+Projected finish after restoring only Operation 40 to plan: 27 Jul 2026, 21:48 UTC
+Recoverable delay = (current projected finish - restored projected finish) ÷ 3,600,000 milliseconds per hour
+(2026-07-30T23:54:17.712Z - 2026-07-27T21:48:07.264Z) ÷ 3,600,000 = 74.1 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Current Projected Finish: 2026-07-30T23:54:17.712Z — The work-order finish calculated with the current delay.
+Restored To Plan Finish: 2026-07-27T21:48:07.264Z — The work-order finish recalculated after restoring this operation to plan.
+Recoverable Delay Hours: 74.1 — The calculated difference between the current and restored finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1281
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20045926</span></span></span></span>. Recorded production proves the slowdown at this operation, but later-operation effects come only from routing order, and no directly linked shop-floor cause is established by the available records.</p>
+      </div>
     </section>
-    <section class="machine-section">
-      <div class="machine-header">
+    <section class="work-order-section" data-work-order="20047813">
+      <div class="work-order-header">
         <div>
-          <h2 class="machine-name">VMC-14</h2>
-          <p class="operation-count">5 flagged operations</p>
+          <div class="work-order-title-line">
+            <h2 class="work-order-name"><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047813">Work order 20047813</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047813"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 141 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1917
+Table: scheduled_operations | Row ID: 1915</span></span></span></span></h2>
+            <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for At risk"><span class="severity-badge severity-at-risk">At risk</span></button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for At risk"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Marks a schedule condition that has crossed an at-risk rule.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>The recorded inputs place Operation 50 in the at-risk category.</span><span class="evidence-section"><span class="evidence-title">Current state</span>At risk now.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Hours Short: 15 — Extra production hours needed beyond the time still available.
+Not Started: false — Whether the planned start passed without a linked production-run start.
+Upstream Blocked: false — Whether an earlier unfinished operation may prevent this one from progressing.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915</span></span></span></span>
+          </div>
         </div>
-        <span class="machine-count">5</span>
+        <div class="work-order-metrics">
+          <span><strong><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 141 hours late">About 141 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 141 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 125.98 hours have already accumulated against its planned finish, 15 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 141 hours
+Planned work-order finish: 22 Jul 2026, 03:20 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 28 Jul 2026, 00:19 UTC
+Delay already accumulated: 125.98 hours
+Possible delay from remaining routing: 15 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 140.98 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-22T03:20:04.720Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-28T00:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1915 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 8.97 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 15h, waiting 0h, confirmed unavailability 0h, contribution 15h — The operation value used for this result.
+Operation: 70: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047813
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047813
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047813
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047813</span></span></span></span></strong> projected late</span>
+        </div>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047837</td>
-          <td class="part-no">DHSPH20070302-MC2</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">17 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047838</td>
-          <td class="part-no">DHSPH20070302-MC2</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">18 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047911</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is 15 hours short of its scheduled completion. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-watch" data-severity="watch">
-          <td class="severity-cell">
-            <span class="severity-badge severity-watch">Watch</span>
-          </td>
-          <td class="wo-ref">20048104</td>
-          <td class="part-no">DH756-0275-430-3MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">17 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is 1.5 hours behind schedule. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-watch" data-severity="watch">
-          <td class="severity-cell">
-            <span class="severity-badge severity-watch">Watch</span>
-          </td>
-          <td class="wo-ref">20047910</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">20 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is 1 hour short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
+      <div class="work-order-summary">
+        <p><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 50">Operation 50</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 50"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Restoring only this operation to its planned finish improves the calculated work-order finish by 9 hours, the largest improvement among its open operations; Operation 70 appears later in the route.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 6 produced; 15 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-23 — The machine name value used for this result.
+Downstream Operation Numbers: 70 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047813</span></span></span></span> MILLING on <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for VMC-23">VMC-23</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for VMC-23"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Assigned machine for the MILLING work in Operation 50.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Operation 50 depends on usable capacity on this machine to progress.</span><span class="evidence-section"><span class="evidence-title">Current state</span>No additional machine constraint is proven by the supplied evidence.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Overlapping Operations: 0 — The overlapping operations value used for this result.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: scheduled_operations | Lookup column: assigned_machine_id | Lookup value: 21
+Table: machines | Lookup column: name | Lookup value: VMC-23</span></span></span></span> is past its planned finish, with no scheduled time left before plan and an estimated <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 15 hours of production">about 15 hours of production</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 15 hours of production"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The operation still has unfinished production, but no usable capacity remains before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>projected_remaining_production_hours - remaining_available_capacity_hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Remaining Quantity: 6 — Units still needed to reach the target.
+Planned Rate Estimate: 0.4 — The planned rate estimate value used for this result.
+Cycle Time Source: estimated — Whether cycle time came from live production, history, or the plan.
+Remaining Available Hours: 0 — Usable machine hours left after shifts, breaks, holidays, and closures.
+Calendar Timezone: UTC — Local factory timezone used for dates and shifts.
+Calendar Ids: none — Factory calendars used to identify working and non-working days.
+Shift Ids: none — Factory shifts included in available working time.
+Shift Breaks Applied: 0 — Shift breaks removed from available working time.
+Global Breaks Applied: 0 — Factory-wide breaks removed from available working time.
+Weekly Off Dates Excluded: none — Regular weekly non-working dates removed from capacity.
+Holiday Dates Excluded: none — Holiday dates removed from available capacity.
+Machine Unavailable Dates Excluded: none — Dates when the assigned machine cannot be used.
+Hours Short: 15 — Extra production hours needed beyond the time still available.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: production_runs | Lookup column: scheduled_operation_id | Lookup value: 1915</span></span></span></span> still required. That shortfall means <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047813">work order 20047813</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047813"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 141 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1917
+Table: scheduled_operations | Row ID: 1915</span></span></span></span> is expected to finish <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 141 hours late">about 141 hours late</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 141 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 125.98 hours have already accumulated against its planned finish, 15 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 141 hours
+Planned work-order finish: 22 Jul 2026, 03:20 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 28 Jul 2026, 00:19 UTC
+Delay already accumulated: 125.98 hours
+Possible delay from remaining routing: 15 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 140.98 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-22T03:20:04.720Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-28T00:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1915 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 8.97 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 15h, waiting 0h, confirmed unavailability 0h, contribution 15h — The operation value used for this result.
+Operation: 70: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047813
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047813
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047813
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047813</span></span></span></span>. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 70">Operation 70</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 70"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20047813.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 6 produced</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 70 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-25 — The machine name value used for this result.
+Downstream Operation Numbers: none — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1917
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047813</span></span></span></span> follows in the routing and may inherit the delay if Operation 50 does not finish. The schedule calculation indicates that <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for restoring Operation 50 to plan reduces projected lateness by about 9 hours">restoring Operation 50 to plan reduces projected lateness by about 9 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for restoring Operation 50 to plan reduces projected lateness by about 9 hours"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>This is the marginal work-order finish effect of the current driving operation.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Current projected work-order finish: 28 Jul 2026, 00:19 UTC
+Projected finish after restoring only Operation 50 to plan: 27 Jul 2026, 15:21 UTC
+Recoverable delay = (current projected finish - restored projected finish) ÷ 3,600,000 milliseconds per hour
+(2026-07-28T00:19:00.000Z - 2026-07-27T15:21:00.000Z) ÷ 3,600,000 = 9 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Current Projected Finish: 2026-07-28T00:19:00.000Z — The work-order finish calculated with the current delay.
+Restored To Plan Finish: 2026-07-27T15:21:00.000Z — The work-order finish recalculated after restoring this operation to plan.
+Recoverable Delay Hours: 8.97 — The calculated difference between the current and restored finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1915
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047813</span></span></span></span>, although that relationship is inferred. No measured production cycle is available, and no production quantity is recorded for this operation. The records prove the capacity shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production.</p>
+      </div>
     </section>
-    <section class="machine-section">
-      <div class="machine-header">
+    <section class="work-order-section" data-work-order="20047910">
+      <div class="work-order-header">
         <div>
-          <h2 class="machine-name">VMC-25</h2>
-          <p class="operation-count">8 flagged operations</p>
+          <div class="work-order-title-line">
+            <h2 class="work-order-name"><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047910">Work order 20047910</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047910"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH70722943-1-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 138.8 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH70722943-1-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Row ID: 2012</span></span></span></span></h2>
+            <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for At risk"><span class="severity-badge severity-at-risk">At risk</span></button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for At risk"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Marks a schedule condition that has crossed an at-risk rule.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>The recorded inputs place Operation 40 in the at-risk category.</span><span class="evidence-section"><span class="evidence-title">Current state</span>At risk now.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Hours Short: 75 — Extra production hours needed beyond the time still available.
+Not Started: false — Whether the planned start passed without a linked production-run start.
+Upstream Blocked: true — Whether an earlier unfinished operation may prevent this one from progressing.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013</span></span></span></span>
+          </div>
         </div>
-        <span class="machine-count">8</span>
+        <div class="work-order-metrics">
+          <span><strong><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 138.8 hours late">About 138.8 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 138.8 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 63.82 hours have already accumulated against its planned finish, 75 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 138.8 hours
+Planned work-order finish: 24 Jul 2026, 17:29 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 30 Jul 2026, 12:19 UTC
+Delay already accumulated: 63.82 hours
+Possible delay from remaining routing: 75 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 138.82 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-24T17:29:45.071Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-30T12:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 2013 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 74 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 30: processing 1h, waiting 0h, confirmed unavailability 0h, contribution 1h — The operation value used for this result.
+Operation: 40: processing 75h, waiting 0h, confirmed unavailability 0h, contribution 75h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047910
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047910
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047910
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047910</span></span></span></span></strong> projected late</span>
+        </div>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047796</td>
-          <td class="part-no">EH111A1308U16-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">17 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047799</td>
-          <td class="part-no">EH111A1308U16-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047845</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it is blocked upstream and has not started after its planned start. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047845</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047813</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">22 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start and is currently blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047812</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">22 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">This operation is at risk because it has not started after its planned start and is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047845</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">22 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start and is blocked by an upstream dependency. Both conditions independently place it at risk. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047792</td>
-          <td class="part-no">EH111A1308U16-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">15 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is 30 hours short of its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
+      <div class="work-order-summary">
+        <p><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 40">Operation 40</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 40"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH70722943-1-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Restoring only this operation to its planned finish improves the calculated work-order finish by 74 hours, the largest improvement among its open operations.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 25 produced; 75 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-19 — The machine name value used for this result.
+Downstream Operation Numbers: none — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047910</span></span></span></span> MILLING on <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for VMC-19">VMC-19</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for VMC-19"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Assigned machine for the MILLING work in Operation 40.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Operation 40 depends on usable capacity on this machine to progress.</span><span class="evidence-section"><span class="evidence-title">Current state</span>No additional machine constraint is proven by the supplied evidence.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 40 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Overlapping Operations: 0 — The overlapping operations value used for this result.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Lookup column: assigned_machine_id | Lookup value: 17
+Table: machines | Lookup column: name | Lookup value: VMC-19</span></span></span></span> is past its planned finish, with no scheduled time left before plan and an estimated <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 75 hours of production">about 75 hours of production</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 75 hours of production"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The operation still has unfinished production, but no usable capacity remains before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>projected_remaining_production_hours - remaining_available_capacity_hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Remaining Quantity: 25 — Units still needed to reach the target.
+Planned Rate Estimate: 0.33 — The planned rate estimate value used for this result.
+Cycle Time Source: estimated — Whether cycle time came from live production, history, or the plan.
+Remaining Available Hours: 0 — Usable machine hours left after shifts, breaks, holidays, and closures.
+Calendar Timezone: UTC — Local factory timezone used for dates and shifts.
+Calendar Ids: none — Factory calendars used to identify working and non-working days.
+Shift Ids: none — Factory shifts included in available working time.
+Shift Breaks Applied: 0 — Shift breaks removed from available working time.
+Global Breaks Applied: 0 — Factory-wide breaks removed from available working time.
+Weekly Off Dates Excluded: none — Regular weekly non-working dates removed from capacity.
+Holiday Dates Excluded: none — Holiday dates removed from available capacity.
+Machine Unavailable Dates Excluded: none — Dates when the assigned machine cannot be used.
+Hours Short: 75 — Extra production hours needed beyond the time still available.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: production_runs | Lookup column: scheduled_operation_id | Lookup value: 2013</span></span></span></span> still required. That capacity shortfall means <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047910">work order 20047910</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047910"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH70722943-1-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 138.8 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH70722943-1-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Row ID: 2012</span></span></span></span> is expected to finish <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 138.8 hours late">about 138.8 hours late</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 138.8 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 63.82 hours have already accumulated against its planned finish, 75 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 138.8 hours
+Planned work-order finish: 24 Jul 2026, 17:29 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 30 Jul 2026, 12:19 UTC
+Delay already accumulated: 63.82 hours
+Possible delay from remaining routing: 75 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 138.82 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-24T17:29:45.071Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-30T12:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 2013 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 74 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 30: processing 1h, waiting 0h, confirmed unavailability 0h, contribution 1h — The operation value used for this result.
+Operation: 40: processing 75h, waiting 0h, confirmed unavailability 0h, contribution 75h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047910
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047910
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047910
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047910</span></span></span></span>. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Comparable open work is split across 2 machines and interrupted by 5 other planned operations.">Comparable open work is split across 2 machines and interrupted by 5 other planned operations.</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Comparable open work is split across 2 machines and interrupted by 5 other planned operations."><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-recorded">Recorded</span></span><span class="evidence-section"><span class="evidence-title">Why</span>Comparable open work is split across 2 machines and interrupted by 5 other planned operations.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Count distinct assigned machines for the same exact part and operation, then count other planned work between their planned windows.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Machines: VMC-19, VMC-21 — The machines value used for this result.
+Peer: operations 5 — The peer value used for this result.
+Interleaving: operations 5 — The interleaving value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 2013
+Table: scheduled_operations | Row ID: 1807: same exact part and operation
+Table: scheduled_operations | Row ID: 1944: same exact part and operation
+Table: scheduled_operations | Row ID: 2013: same exact part and operation
+Table: scheduled_operations | Row ID: 2016: same exact part and operation
+Table: scheduled_operations | Row ID: 2035: same exact part and operation</span></span></span></span> This is a flow warning based on the recorded production pattern, not proof that the fragmentation caused this operation&#39;s delay. No measured production cycle is available, and no production quantity is recorded for Operation 40. The records prove the shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production.</p>
+      </div>
     </section>
-    <section class="machine-section">
-      <div class="machine-header">
+    <section class="work-order-section" data-work-order="20047812">
+      <div class="work-order-header">
         <div>
-          <h2 class="machine-name">VMC-23</h2>
-          <p class="operation-count">8 flagged operations</p>
+          <div class="work-order-title-line">
+            <h2 class="work-order-name"><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047812">Work order 20047812</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047812"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 135 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1913
+Table: scheduled_operations | Row ID: 1911</span></span></span></span></h2>
+            <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for At risk"><span class="severity-badge severity-at-risk">At risk</span></button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for At risk"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Marks a schedule condition that has crossed an at-risk rule.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>The recorded inputs place Operation 50 in the at-risk category.</span><span class="evidence-section"><span class="evidence-title">Current state</span>At risk now.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Hours Short: 15 — Extra production hours needed beyond the time still available.
+Not Started: false — Whether the planned start passed without a linked production-run start.
+Upstream Blocked: false — Whether an earlier unfinished operation may prevent this one from progressing.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911</span></span></span></span>
+          </div>
         </div>
-        <span class="machine-count">8</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047812</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">This operation is at risk because it has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047813</td>
-          <td class="part-no">DH56276437-003-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048204</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">25 Jul 2026</td>
-          <td class="projected-finish">5 Aug 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It has a shortfall of 223.15 hours against its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048207</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">30 Jul 2026</td>
-          <td class="projected-finish">5 Aug 2026</td>
-          <td class="explanation">The operation is upstream blocked, which is independently decisive for the at-risk classification. It also has a shortfall of 97.15 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048204</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">24 Jul 2026</td>
-          <td class="projected-finish">26 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It also has a shortfall of 8.82 hours against its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048204</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">26 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048207</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">29 Jul 2026</td>
-          <td class="projected-finish">26 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048207</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">31 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">VMC-22</h2>
-          <p class="operation-count">10 flagged operations</p>
+        <div class="work-order-metrics">
+          <span><strong>About 134.9 hours</strong> projected late</span>
         </div>
-        <span class="machine-count">10</span>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047898</td>
-          <td class="part-no">DH70722942-1-M</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">19 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start, placing it at risk. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048208</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">4 Aug 2026</td>
-          <td class="projected-finish">8 Aug 2026</td>
-          <td class="explanation">The operation is at risk because its upstream chain is blocked. Its current pace also projects a 41.99-hour shortfall.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048203</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">4 Aug 2026</td>
-          <td class="projected-finish">8 Aug 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. The operation also has a shortfall of 41.99 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048203</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">3 Aug 2026</td>
-          <td class="projected-finish">27 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048209</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">3 Aug 2026</td>
-          <td class="projected-finish">26 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048208</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">3 Aug 2026</td>
-          <td class="projected-finish">27 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048209</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">4 Aug 2026</td>
-          <td class="projected-finish">6 Aug 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048208</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">5 Aug 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048209</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">5 Aug 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048203</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">5 Aug 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">VMC-17</h2>
-          <p class="operation-count">1 flagged operation</p>
-        </div>
-        <span class="machine-count">1</span>
+      <div class="work-order-summary">
+        <p><span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 50">Operation 50</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 50"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Restoring only this operation to its planned finish improves the calculated work-order finish by 9 hours, the largest improvement among its open operations; Operation 70 appears later in the route.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 6 produced; 15 calculated shortfall hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-23 — The machine name value used for this result.
+Downstream Operation Numbers: 70 — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047812</span></span></span></span> MILLING on <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for VMC-23">VMC-23</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for VMC-23"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Assigned machine for the MILLING work in Operation 50.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Operation 50 depends on usable capacity on this machine to progress.</span><span class="evidence-section"><span class="evidence-title">Current state</span>No additional machine constraint is proven by the supplied evidence.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Overlapping Operations: 0 — The overlapping operations value used for this result.
+Upcoming Unavailability Hours: 0 — Future machine-closure hours before the planned finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911
+Table: scheduled_operations | Lookup column: assigned_machine_id | Lookup value: 21
+Table: machines | Lookup column: name | Lookup value: VMC-23</span></span></span></span> is past its planned finish, with no scheduled time left before plan and an estimated <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 15 hours of production">about 15 hours of production</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 15 hours of production"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The operation still has unfinished production, but no usable capacity remains before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>projected_remaining_production_hours - remaining_available_capacity_hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Remaining Quantity: 6 — Units still needed to reach the target.
+Planned Rate Estimate: 0.4 — The planned rate estimate value used for this result.
+Cycle Time Source: estimated — Whether cycle time came from live production, history, or the plan.
+Remaining Available Hours: 0 — Usable machine hours left after shifts, breaks, holidays, and closures.
+Calendar Timezone: UTC — Local factory timezone used for dates and shifts.
+Calendar Ids: none — Factory calendars used to identify working and non-working days.
+Shift Ids: none — Factory shifts included in available working time.
+Shift Breaks Applied: 0 — Shift breaks removed from available working time.
+Global Breaks Applied: 0 — Factory-wide breaks removed from available working time.
+Weekly Off Dates Excluded: none — Regular weekly non-working dates removed from capacity.
+Holiday Dates Excluded: none — Holiday dates removed from available capacity.
+Machine Unavailable Dates Excluded: none — Dates when the assigned machine cannot be used.
+Hours Short: 15 — Extra production hours needed beyond the time still available.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911
+Table: production_runs | Lookup column: scheduled_operation_id | Lookup value: 1911</span></span></span></span> still required. That shortfall means <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Work order 20047812">work order 20047812</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Work order 20047812"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-proven">Proven</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Production order for part DH56276437-003-MC.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>Its final open routing step determines whether this work order matches its planned completion.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; is expected to finish about 135 hours late.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Part: DH56276437-003-MC — The part value used for this result.
+Flagged: operations 2 — The flagged value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1913
+Table: scheduled_operations | Row ID: 1911</span></span></span></span> is expected to finish <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for about 135 hours late">about 135 hours late</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for about 135 hours late"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>The work order is projected late because 119.95 hours have already accumulated against its planned finish, 15 hours come from the remaining routing calculation, and 0 hours are not yet assignable to one operation. No overlap adjustment was required. These values explain the schedule forecast; they do not by themselves prove a physical root cause.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = 135 hours
+Planned work-order finish: 22 Jul 2026, 09:22 UTC
+Calculation time: 27 Jul 2026, 09:19 UTC
+Projected work-order finish: 28 Jul 2026, 00:19 UTC
+Delay already accumulated: 119.95 hours
+Possible delay from remaining routing: 15 hours
+Overlap adjustment: -0 hours
+Delay not yet assignable to one operation: 0 hours
+Projected lateness: 134.95 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned Work Order Finish Date: 2026-07-22T09:22:04.720Z — Planned finish time for the complete work order.
+Calculation Time: 2026-07-27T09:19:00.000Z — The exact report snapshot time used as &#39;now&#39; in the calculation.
+Projected Work Order Finish Date: 2026-07-28T00:19:00.000Z — Calculated finish time for the complete work order.
+Driving Scheduled Operation Id: 1911 — Internal record for the operation affecting delivery most.
+Driving Operation Impact Hours: 8.97 — Lateness removed if this operation returned to plan.
+Routing Basis: unavailable — Rule used to decide the order of operations.
+Operation: 50: processing 15h, waiting 0h, confirmed unavailability 0h, contribution 15h — The operation value used for this result.
+Operation: 70: processing 0h, waiting 0h, confirmed unavailability 0h, contribution 0h — The operation value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047812
+Table: production_runs | Lookup column: work_order_ref | Lookup value: 20047812
+Table: part_events | Lookup column: work_order_ref | Lookup value: 20047812
+Table: machine_unavailabilities | Lookup column: work_order_ref | Lookup value: 20047812</span></span></span></span>. <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for Operation 70">Operation 70</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for Operation 70"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">What it does</span>Removes material from part DH56276437-003-MC with a rotating milling cutter.</span><span class="evidence-section"><span class="evidence-title">Why this matters</span>This open step contributes to the remaining route for work order 20047812.</span><span class="evidence-section"><span class="evidence-title">Current state</span>at risk; 0 of 6 produced</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 70 — The operation number value used for this result.
+Operation Name: MILLING — The operation name value used for this result.
+Machine Name: VMC-25 — The machine name value used for this result.
+Downstream Operation Numbers: none — The downstream operation numbers value used for this result.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1913
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047812</span></span></span></span> follows in the routing and may inherit the delay if Operation 50 does not finish. The schedule calculation indicates that <span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="Show evidence for restoring Operation 50 to plan reduces projected lateness by about 9 hours">restoring Operation 50 to plan reduces projected lateness by about 9 hours</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="Show evidence for restoring Operation 50 to plan reduces projected lateness by about 9 hours"><span class="evidence-dialog-card"><span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span><span class="evidence-badges"><span class="evidence-badge evidence-badge-inferred">Inferred</span></span><span class="evidence-section"><span class="evidence-title">Why</span>This is the marginal work-order finish effect of the current driving operation.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Current projected work-order finish: 28 Jul 2026, 00:19 UTC
+Projected finish after restoring only Operation 50 to plan: 27 Jul 2026, 15:21 UTC
+Recoverable delay = (current projected finish - restored projected finish) ÷ 3,600,000 milliseconds per hour
+(2026-07-28T00:19:00.000Z - 2026-07-27T15:21:00.000Z) ÷ 3,600,000 = 9 hours</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Operation Number: 50 — The operation number value used for this result.
+Current Projected Finish: 2026-07-28T00:19:00.000Z — The work-order finish calculated with the current delay.
+Restored To Plan Finish: 2026-07-27T15:21:00.000Z — The work-order finish recalculated after restoring this operation to plan.
+Recoverable Delay Hours: 8.97 — The calculated difference between the current and restored finish.</span><span class="evidence-section"><span class="evidence-title">Exact database location</span>Table: scheduled_operations | Row ID: 1911
+Table: scheduled_operations | Lookup column: work_order_ref | Lookup value: 20047812</span></span></span></span>, although that relationship is inferred. No measured production cycle is available, and no production quantity is recorded for this operation. The records prove the capacity shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production.</p>
       </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048194</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">22 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start date. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">VMC-24</h2>
-          <p class="operation-count">13 flagged operations</p>
-        </div>
-        <span class="machine-count">13</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048105</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">23 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start and is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048194</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">23 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation is at risk because it has not started after its planned start and is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048194</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">24 Jul 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048106</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">26 Jul 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048195</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">26 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047898</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">27 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048195</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">27 Jul 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047898</td>
-          <td class="part-no">DH70722942-1-M</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">29 Jul 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047801</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">3 Aug 2026</td>
-          <td class="projected-finish">25 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047897</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">4 Aug 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047897</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">6 Aug 2026</td>
-          <td class="projected-finish">25 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047962</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">20 Jul 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is 54.17 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048105</td>
-          <td class="part-no">DH70722942-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">22 Jul 2026</td>
-          <td class="explanation">The operation is projected to finish 2.44 hours late based on its current pace. No other contributing risk factor is present.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">VMC-19</h2>
-          <p class="operation-count">2 flagged operations</p>
-        </div>
-        <span class="machine-count">2</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047910</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">24 Jul 2026</td>
-          <td class="projected-finish">25 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. It is 2.83 hours short of its target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047911</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">27 Jul 2026</td>
-          <td class="projected-finish">25 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">CNCT-04</h2>
-          <p class="operation-count">2 flagged operations</p>
-        </div>
-        <span class="machine-count">2</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045927</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">27 Jul 2026</td>
-          <td class="projected-finish">—</td>
-          <td class="explanation">The operation has not started after its planned start. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20045926</td>
-          <td class="part-no">EH59000233-001-MC</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is 31.07 hours short of meeting its on-time delivery target.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">VMC-21</h2>
-          <p class="operation-count">6 flagged operations</p>
-        </div>
-        <span class="machine-count">6</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048207</td>
-          <td class="part-no">DH60011430-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">28 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk because its upstream chain is blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048208</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">2 Aug 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048203</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">2 Aug 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">The operation is at risk because it is upstream blocked. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20048209</td>
-          <td class="part-no">DH60011429-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">2 Aug 2026</td>
-          <td class="projected-finish">24 Jul 2026</td>
-          <td class="explanation">This operation is at risk because it is blocked by an upstream dependency. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047497</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">21 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is at risk due to a shortfall of 31.08 hours against the remaining available time.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20047848</td>
-          <td class="part-no">DH70722943-1-MC</td>
-          <td class="op-name">MILLING</td>
-          <td class="planned-finish">24 Jul 2026</td>
-          <td class="projected-finish">25 Jul 2026</td>
-          <td class="explanation">At-risk because the operation is short by 5.09 hours. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
-    </section>
-    <section class="machine-section">
-      <div class="machine-header">
-        <div>
-          <h2 class="machine-name">CNCT-05</h2>
-          <p class="operation-count">2 flagged operations</p>
-        </div>
-        <span class="machine-count">2</span>
-      </div>
-      <table class="ops-table">
-        <thead>
-          <tr>
-            <th class="severity-column">Severity</th>
-            <th>Work Order</th>
-            <th>Part No</th>
-            <th>Operation</th>
-            <th>Planned Finish</th>
-            <th>Projected Finish</th>
-            <th>Narrative</th>
-          </tr>
-        </thead>
-        <tbody>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20033788</td>
-          <td class="part-no">63003459-1</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">15 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is 25 hours short of its on-time delivery target. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr>
-        <tr class="row-at-risk" data-severity="at risk">
-          <td class="severity-cell">
-            <span class="severity-badge severity-at-risk">At risk</span>
-          </td>
-          <td class="wo-ref">20033790</td>
-          <td class="part-no">63003459-1</td>
-          <td class="op-name">TURNING</td>
-          <td class="planned-finish">16 Jul 2026</td>
-          <td class="projected-finish">23 Jul 2026</td>
-          <td class="explanation">The operation is 24 hours short of its planned cycle time. Confidence is lower because the cycle time is estimated rather than observed.</td>
-        </tr></tbody>
-      </table>
     </section>
   </div>
+  <script>
+    function evidencePopoverFor(trigger) {
+      return trigger?._evidencePopover ?? null;
+    }
+
+    function closeEvidenceDialog(trigger, restoreFocus = true) {
+      const popover = evidencePopoverFor(trigger);
+      const button = trigger.querySelector(".evidence-button");
+      if (!popover || !button) return;
+      trigger.classList.remove("is-open");
+      popover.classList.remove("is-visible");
+      button.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("evidence-dialog-open");
+      if (restoreFocus) button.focus();
+    }
+
+    document.querySelectorAll(".evidence-trigger").forEach((trigger, index) => {
+      const button = trigger.querySelector(".evidence-button");
+      const popover = trigger.querySelector(".evidence-popover");
+      const closeButton = popover?.querySelector(".evidence-close");
+      if (!button || !popover || !closeButton) return;
+      popover.id = "evidence-dialog-" + index;
+      button.setAttribute("aria-controls", popover.id);
+      trigger._evidencePopover = popover;
+      document.body.appendChild(popover);
+
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".evidence-trigger.is-open").forEach((item) => {
+          closeEvidenceDialog(item, false);
+        });
+        trigger.classList.add("is-open");
+        button.setAttribute("aria-expanded", "true");
+        popover.classList.add("is-visible");
+        document.body.classList.add("evidence-dialog-open");
+        closeButton.focus();
+      });
+      closeButton.addEventListener("click", () => closeEvidenceDialog(trigger));
+      popover.addEventListener("click", (event) => {
+        if (event.target === popover) closeEvidenceDialog(trigger);
+      });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      document.querySelectorAll(".evidence-trigger.is-open").forEach((item) => {
+        closeEvidenceDialog(item);
+      });
+    });
+  </script>
 </body>
 </html>

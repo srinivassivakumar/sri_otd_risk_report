@@ -1,4 +1,4 @@
-import type { OtdRiskSnapshot } from "../state/otdRiskHistory.js";
+import { OTD_RISK_CALCULATION_VERSION, type OtdRiskSnapshot } from "../state/otdRiskHistory.js";
 import type { HistoricalComparableRuns } from "./getHistoricalComparableRuns.js";
 import type { MachineContentionContext } from "./getMachineContention.js";
 
@@ -110,7 +110,11 @@ export function buildRiskAcceleration(input: {
 	if (input.currentLateHours === null) return null;
 	const currentMs = new Date(input.currentSnapshotTime).getTime();
 	const previous = input.history
-		.filter((snapshot) => new Date(snapshot.capturedAt).getTime() < currentMs)
+		.filter(
+			(snapshot) =>
+				snapshot.calculationVersion === OTD_RISK_CALCULATION_VERSION &&
+				new Date(snapshot.capturedAt).getTime() < currentMs,
+		)
 		.toSorted((a, b) => new Date(b.capturedAt).getTime() - new Date(a.capturedAt).getTime())
 		.find((snapshot) => snapshot.items.some((item) => item.workOrderRef === input.workOrderRef));
 	const previousItem = previous?.items.find((item) => item.workOrderRef === input.workOrderRef);

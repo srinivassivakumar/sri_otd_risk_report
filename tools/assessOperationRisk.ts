@@ -30,7 +30,9 @@ function buildExplanation(features: OperationRiskFeatures): string {
 	const hasUnavailability = features.upcomingUnavailabilityHours > 0;
 
 	if (features.notStarted) {
-		sentences.push("The operation is at risk because it has not started after its planned start.");
+		sentences.push(
+			"The operation is at risk because no production-run start is linked after its planned start.",
+		);
 		if (features.upstreamBlocked) {
 			sentences.push("Its upstream chain is also blocked.");
 		} else if (hasUnavailability) {

@@ -181,6 +181,10 @@ function displayUtcDay(value: string | null): string | null {
 	return displayUtcDate(value)?.replace(/, \d{2}:\d{2} UTC$/, "") ?? null;
 }
 
+function elapsedMinutes(start: string, finish: string): number {
+	return Math.max(0, Math.round((new Date(finish).getTime() - new Date(start).getTime()) / 60_000));
+}
+
 function confidenceForStrength(strength: EvidenceStrength): "high" | "moderate" | "low" {
 	if (strength === "direct" || strength === "derived") return "high";
 	if (strength === "inferred") return "moderate";
@@ -251,28 +255,134 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 	});
 
 	if (evidence.notStarted) {
+		const productionLinkage = evidence.executionEvidence?.productionLinkage;
+		const causeReview = evidence.executionEvidence?.missedStartCauseReview;
+		const hasUnlinkedPartActivity = productionLinkage?.status === "unlinked_part_activity";
+		const minutesPastPlannedStart = elapsedMinutes(
+			evidence.plannedStartDate,
+			evidence.calculationTime,
+		);
+		const hoursPastPlannedStart = minutesPastPlannedStart / 60;
+		const notStartedLabel = `has no linked production start and passed its planned start by about ${displayNumber(
+			minutesPastPlannedStart,
+			0,
+		)} minutes (${displayNumber(hoursPastPlannedStart)} hours)`;
+		const previousWorkReview =
+			causeReview?.previousCompletedWorkOrderRef &&
+			causeReview.previousCompletedOperationNumber !== null &&
+			causeReview.previousCompletedRunGapHours !== null
+				? causeReview.previousCompletedRunOverranPlannedStart
+					? `The previous completed ${evidence.machineName} run for work order ${causeReview.previousCompletedWorkOrderRef}, Operation ${causeReview.previousCompletedOperationNumber}, ended ${displayNumber(Math.abs(causeReview.previousCompletedRunGapHours))} hours after this planned start, so a previous-job overrun is recorded.`
+					: `The previous completed machine run for work order ${causeReview.previousCompletedWorkOrderRef}, Operation ${causeReview.previousCompletedOperationNumber}, ended ${displayNumber(causeReview.previousCompletedRunGapHours)} hours before this planned start, so a completed previous-job overrun is not supported.`
+				: "No completed previous-machine run is available to test for an overrun.";
+		const calendarReview = causeReview?.plannedStartIsWeeklyOff
+			? `The planned start falls on a configured weekly off in ${causeReview.calendarTimezone ?? "the factory calendar"}, which shows that the schedule start conflicts with the working calendar.`
+			: causeReview && causeReview.plannedStartHolidayNames.length > 0
+				? `The planned start falls on the recorded holiday ${causeReview.plannedStartHolidayNames.join(", ")}.`
+				: "No holiday or weekly-off cause is recorded for the planned-start date.";
+		const plannedUnavailabilityReview =
+			causeReview && causeReview.plannedMachineUnavailabilityReasons.length > 0
+				? `Planned machine unavailability is recorded: ${causeReview.plannedMachineUnavailabilityReasons.join(", ")}.`
+				: "No planned machine-unavailability record covers the planned-start date.";
+		const downtimeReview =
+			causeReview && causeReview.machineDowntimeEventCount > 0
+				? `The assigned machine recorded ${causeReview.machineDowntimeEventCount} downtime events totaling ${displayNumber(causeReview.machineDowntimeMinutes)} minutes in the checked window; the largest was ${causeReview.largestDowntimeReason ?? "unclassified"} for ${displayNumber(causeReview.largestDowntimeMinutes ?? 0)} minutes. ${causeReview.linkedDowntimeEventCount === 0 ? "None is linked to this operation, so this is machine-level evidence rather than a proven work-order cause." : `${causeReview.linkedDowntimeEventCount} downtime events have production-run links.`}`
+				: "No machine downtime event overlaps the checked window.";
+		const pausedRunReview =
+			causeReview && causeReview.openPausedRunCount > 0
+				? `${causeReview.openPausedRunCount} older machine run${causeReview.openPausedRunCount === 1 ? "" : "s"} remain marked paused${
+						causeReview.openPausedWorkOrders.length > 0
+							? ` for work order${causeReview.openPausedWorkOrders.length === 1 ? "" : "s"} ${causeReview.openPausedWorkOrders.join(", ")}`
+							: ""
+					}; those open statuses need review but do not prove the machine was occupied.`
+				: "No older paused machine run remains open.";
+		const operatorReview =
+			causeReview && causeReview.operatorAssignmentCountAtPlannedStart > 0
+				? `An operator assignment existed at the planned start, so “no operator assigned” is not supported; attendance or leave data is not linked, so physical presence cannot be confirmed.`
+				: "No machine-operator assignment is recorded at the planned start; attendance or leave evidence is not available to prove why.";
+		const whyExplanation = [
+			hasUnlinkedPartActivity
+				? `No production run is linked to this operation even though ${productionLinkage.machineTelemetryKey} recorded ${productionLinkage.partActivitySamplesInPlannedWindow} part events in its planned window; none are attributed to this operation, and ${productionLinkage.unlinkedPartActivitySamples} lack both production-run and scheduled-operation links.`
+				: "No production run or actual start is linked to this operation even though its planned start has passed.",
+			calendarReview,
+			plannedUnavailabilityReview,
+			previousWorkReview,
+			downtimeReview,
+			pausedRunReview,
+			operatorReview,
+		].join(" ");
 		claims.push({
 			claimId: claimId(evidence.workOrderRef, evidence.scheduledOperationId, "not_started"),
 			type: "not_started",
 			operationId: evidence.scheduledOperationId,
 			importance: 96,
 			relationshipStrength: "derived",
-			label: `Operation ${evidence.operationNumber}`,
+			label: notStartedLabel,
 			statementData: {
+				plannedStartDate: evidence.plannedStartDate,
+				calculationTime: evidence.calculationTime,
+				minutesPastPlannedStart,
+				unlinkedPartActivitySamples: productionLinkage?.unlinkedPartActivitySamples ?? 0,
+				attributedToTargetOperationSamples:
+					productionLinkage?.attributedToTargetOperationSamples ?? 0,
+				partCounterIncrease: productionLinkage?.partCounterIncrease ?? 0,
 				plannedFinishDate: evidence.plannedFinishDate,
 				actualStartTime: evidence.actualStartTime,
 			},
 			evidence: panel(
-				`Operation ${evidence.operationNumber}`,
-				"No production start is recorded even though its planned start has passed.",
-				"notStarted = actualStartTime is null AND current time is later than plannedStartDate.",
+				notStartedLabel,
+				whyExplanation,
 				[
+					`Planned start: ${displayUtcDate(evidence.plannedStartDate)}`,
+					`Calculation time: ${displayUtcDate(evidence.calculationTime)}`,
+					`Elapsed minutes = (calculation time - planned start) ÷ 60,000 milliseconds`,
+					`(${evidence.calculationTime} - ${evidence.plannedStartDate}) ÷ 60,000 = ${minutesPastPlannedStart} minutes`,
+					`Linked-start check = no production_runs row supplies an actual start for this scheduled operation AND calculation time is after planned start.`,
+					...(hasUnlinkedPartActivity
+						? [
+								`Machine-activity check = ${productionLinkage.partActivitySamplesInPlannedWindow} part events in the planned window; ${productionLinkage.unlinkedPartActivitySamples} have neither production_run_id nor scheduled_operation_id.`,
+								`The machine activity cannot be assigned to this operation without those links.`,
+							]
+						: []),
+				].join("\n"),
+				[
+					`plannedStartDate ${evidence.plannedStartDate}`,
+					`calculationTime ${evidence.calculationTime}`,
 					`actualStartTime ${evidence.actualStartTime ?? "not available"}`,
 					`quantityProduced ${evidence.quantityProduced}`,
+					...(hasUnlinkedPartActivity
+						? [
+								`partActivitySamplesInPlannedWindow ${productionLinkage.partActivitySamplesInPlannedWindow}`,
+								`attributedToTargetOperationSamples ${productionLinkage.attributedToTargetOperationSamples}`,
+								`unlinkedPartActivitySamples ${productionLinkage.unlinkedPartActivitySamples}`,
+								`partCounterIncrease ${productionLinkage.partCounterIncrease ?? "not available"}`,
+							]
+						: []),
+					...(causeReview
+						? [
+								`previousCompletedRunGapHours ${causeReview.previousCompletedRunGapHours ?? "not available"}`,
+								`openPausedRunCount ${causeReview.openPausedRunCount}`,
+								`machineDowntimeEventCount ${causeReview.machineDowntimeEventCount}`,
+								`machineDowntimeMinutes ${causeReview.machineDowntimeMinutes}`,
+								`largestDowntimeMinutes ${causeReview.largestDowntimeMinutes ?? "not available"}`,
+								`plannedStartIsWeeklyOff ${causeReview.plannedStartIsWeeklyOff}`,
+								`plannedStartHolidayNames ${causeReview.plannedStartHolidayNames.join(", ") || "none"}`,
+								`plannedMachineUnavailabilityReasons ${causeReview.plannedMachineUnavailabilityReasons.join(", ") || "none"}`,
+								`operatorAssignmentCountAtPlannedStart ${causeReview.operatorAssignmentCountAtPlannedStart}`,
+								`operatorAttendanceEvidenceAvailable ${causeReview.operatorAttendanceEvidenceAvailable}`,
+							]
+						: []),
 				],
 				[
 					`scheduled_operations.id=${evidence.scheduledOperationId}`,
 					`production_runs.scheduled_operation_id=${evidence.scheduledOperationId}`,
+					...(hasUnlinkedPartActivity
+						? [
+								"part_events.(organization_id,machine_id,sample_time)",
+								"part_events.(production_run_id,scheduled_operation_id,work_order_ref)",
+							]
+						: []),
+					...(causeReview?.sourceRecords ?? []),
 				],
 			),
 		});
@@ -597,6 +707,8 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 			statementData: {
 				machineName: evidence.machineName,
 				overlappingOperationIds: overlaps.map((operation) => operation.scheduledOperationId),
+				overlappingOperationNumbers: overlaps.map((operation) => operation.operationNumber),
+				overlappingOperationNames: overlaps.map((operation) => operation.operationName),
 				overlappingWorkOrders: overlaps.map((operation) => operation.workOrderRef),
 			},
 			evidence: panel(
@@ -633,6 +745,7 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 		const breakdown = evidence.workOrderImpact.delayBreakdown;
 		const breakdownCalculation = breakdown
 			? [
+					`Projected lateness = (projected work-order finish - planned work-order finish) ÷ 3,600,000 milliseconds per hour = ${lateDisplay} hours`,
 					`Planned work-order finish: ${displayUtcDate(breakdown.plannedFinishDate)}`,
 					`Calculation time: ${displayUtcDate(breakdown.calculationTime)}`,
 					`Projected work-order finish: ${displayUtcDate(breakdown.projectedFinishDate)}`,
@@ -643,6 +756,13 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 					`Projected lateness: ${breakdown.projectedLatenessHours} hours`,
 				].join("\n")
 			: `Projected terminal finish - planned terminal finish = ${lateDisplay} hours.`;
+		const latenessWhy = breakdown
+			? `The work order is projected late because ${displayNumber(breakdown.accumulatedLatenessHours, 2)} hours have already accumulated against its planned finish, ${displayNumber(breakdown.futureRoutingExposureHours, 2)} hours come from the remaining routing calculation, and ${displayNumber(breakdown.unattributedHours, 2)} hours are not yet assignable to one operation. ${
+					breakdown.overlapAdjustmentHours > 0
+						? `A ${displayNumber(breakdown.overlapAdjustmentHours, 2)}-hour overlap adjustment prevents shared time from being counted twice.`
+						: "No overlap adjustment was required."
+				} These values explain the schedule forecast; they do not by themselves prove a physical root cause.`
+			: "The projected terminal work-order finish is later than the planned terminal finish. This explains the schedule result but does not by itself prove a physical root cause.";
 		const latenessConfidence =
 			breakdown?.reconciles === false || evidence.routing.relationshipConfidence === "low"
 				? ("low" as const)
@@ -664,7 +784,7 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 			},
 			evidence: panel(
 				`about ${lateDisplay} hours late`,
-				"The projected terminal work-order finish is later than the planned terminal finish.",
+				latenessWhy,
 				breakdownCalculation,
 				[
 					`plannedWorkOrderFinishDate ${evidence.workOrderImpact.plannedWorkOrderFinishDate ?? "not available"}`,
@@ -725,7 +845,8 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 
 	if (
 		evidence.workOrderImpact.drivingScheduledOperationId === evidence.scheduledOperationId &&
-		(evidence.workOrderImpact.drivingOperationImpactHours ?? 0) > 0
+		(evidence.workOrderImpact.drivingOperationImpactHours ?? 0) > 0 &&
+		evidence.workOrderImpact.routingBasis !== "unavailable"
 	) {
 		claims.push({
 			claimId: claimId(
@@ -809,6 +930,11 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 		counterfactual &&
 		counterfactual.recoverableDelayHours > 0
 	) {
+		const counterfactualLabel = `restoring Operation ${
+			evidence.operationNumber
+		} to plan reduces projected lateness by about ${displayNumber(
+			counterfactual.recoverableDelayHours,
+		)} hours`;
 		claims.push({
 			claimId: claimId(
 				evidence.workOrderRef,
@@ -820,7 +946,7 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 			importance: 93,
 			relationshipStrength: "inferred",
 			claimConfidence: counterfactual.relationshipConfidence,
-			label: `restoring Operation ${evidence.operationNumber} to plan reduces projected lateness by about ${displayNumber(counterfactual.recoverableDelayHours)} hours`,
+			label: counterfactualLabel,
 			statementData: {
 				recoverableDelayHours: counterfactual.recoverableDelayHours,
 				operationNumber: evidence.operationNumber,
@@ -828,9 +954,14 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 				restoredToPlanFinishDate: counterfactual.restoredToPlanFinishDate,
 			},
 			evidence: panel(
-				`about ${displayNumber(counterfactual.recoverableDelayHours)} hours of calculated schedule leverage`,
+				counterfactualLabel,
 				"This is the marginal work-order finish effect of the current driving operation.",
-				"Current projected work-order finish minus the projected finish after restoring only this operation to its planned finish.",
+				[
+					`Current projected work-order finish: ${displayUtcDate(counterfactual.currentProjectedFinishDate)}`,
+					`Projected finish after restoring only Operation ${evidence.operationNumber} to plan: ${displayUtcDate(counterfactual.restoredToPlanFinishDate)}`,
+					`Recoverable delay = (current projected finish - restored projected finish) ÷ 3,600,000 milliseconds per hour`,
+					`(${counterfactual.currentProjectedFinishDate} - ${counterfactual.restoredToPlanFinishDate}) ÷ 3,600,000 = ${displayNumber(counterfactual.recoverableDelayHours)} hours`,
+				].join("\n"),
 				[
 					`operationNumber ${evidence.operationNumber}`,
 					`currentProjectedFinish ${counterfactual.currentProjectedFinishDate}`,
@@ -1039,6 +1170,10 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 		Math.abs(evidence.riskAcceleration.changeHours) >= 0.25
 	) {
 		const acceleration = evidence.riskAcceleration;
+		const accelerationLabel =
+			acceleration.direction === "worsening"
+				? `projected lateness worsened by ${displayNumber(acceleration.changeHours)} hours since the previous report`
+				: `projected lateness improved by ${displayNumber(Math.abs(acceleration.changeHours))} hours since the previous report`;
 		claims.push({
 			claimId: claimId(evidence.workOrderRef, evidence.scheduledOperationId, "risk_acceleration"),
 			type: "risk_acceleration",
@@ -1046,10 +1181,7 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 			importance: acceleration.direction === "worsening" ? 95 : 72,
 			relationshipStrength: "derived",
 			claimConfidence: acceleration.confidence,
-			label:
-				acceleration.direction === "worsening"
-					? `projected lateness worsened by ${displayNumber(acceleration.changeHours)} hours since the previous report`
-					: `projected lateness improved by ${displayNumber(Math.abs(acceleration.changeHours))} hours since the previous report`,
+			label: accelerationLabel,
 			statementData: {
 				changeHours: acceleration.changeHours,
 				elapsedHours: acceleration.elapsedHours,
@@ -1057,9 +1189,17 @@ function buildOperationClaims(evidence: OtdRiskNarrativeEvidence): OtdEvidenceCl
 				direction: acceleration.direction,
 			},
 			evidence: panel(
-				`${acceleration.direction} by ${displayNumber(Math.abs(acceleration.changeHours))} hours`,
-				"Compares the current work-order projection with the most recent stored report snapshot.",
-				"(Current projected late hours - previous projected late hours) / elapsed clock hours.",
+				accelerationLabel,
+				`The previous report projected ${displayNumber(acceleration.previousLateHours, 2)} late hours. The current report projects ${displayNumber(acceleration.currentLateHours, 2)} late hours. Their ${displayNumber(Math.abs(acceleration.changeHours), 2)}-hour difference is displayed as ${displayNumber(Math.abs(acceleration.changeHours))} hours. This is a change in the forecast, not a separately recorded downtime event or root cause.`,
+				[
+					`Previous projected lateness: ${displayNumber(acceleration.previousLateHours, 2)} hours at ${displayUtcDate(acceleration.previousSnapshotTime)}`,
+					`Current projected lateness: ${displayNumber(acceleration.currentLateHours, 2)} hours at ${displayUtcDate(acceleration.currentSnapshotTime)}`,
+					`Change in projected lateness = current projected late hours - previous projected late hours`,
+					`${displayNumber(acceleration.currentLateHours, 2)} - ${displayNumber(acceleration.previousLateHours, 2)} = ${displayNumber(acceleration.changeHours, 2)} hours`,
+					`Displayed to one decimal place: ${displayNumber(Math.abs(acceleration.changeHours))} hours`,
+					`The change is shown because its absolute value is at least 0.25 hours.`,
+					`Change per elapsed clock hour = ${displayNumber(acceleration.changePerElapsedHour, 2)} hours per hour; this rate is supporting context and is not the displayed change.`,
+				].join("\n"),
 				[
 					`previousLateHours ${acceleration.previousLateHours}`,
 					`currentLateHours ${acceleration.currentLateHours}`,
@@ -1342,7 +1482,7 @@ function buildNarrativeBrief(input: {
 			: plannedFinishPassed
 				? `Why now: Operation ${driving.operationNumber} is already past its planned finish and is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`
 				: driving.notStarted
-					? `Why now: Operation ${driving.operationNumber} has passed its planned start without a recorded production start and is the main concern for this work order.`
+					? `Why now: Operation ${driving.operationNumber} has passed its planned start without a linked production run and is the main concern for this work order.`
 					: `Why now: Operation ${driving.operationNumber} is the main concern because it currently creates the largest calculated effect on this work order's projected finish.`;
 
 	let strongestEvidence: string | null = null;
@@ -1362,12 +1502,38 @@ function buildNarrativeBrief(input: {
 			driving.cycleTimeSource === "estimated" ? "is estimated to still need" : "still needs";
 		strongestEvidence =
 			driving.remainingAvailableHours === 0 && plannedFinishPassed
-				? `Operation ${driving.operationNumber} on ${driving.machineName} ${remainingVerb} ${primary.label} after its planned finish.`
+				? `Operation ${driving.operationNumber} on ${driving.machineName} has already passed its planned finish, so there are zero scheduled hours left before plan, while it ${remainingVerb} ${primary.label}. That remaining production therefore extends the schedule beyond plan.`
 				: `Operation ${driving.operationNumber} on ${driving.machineName} ${remainingVerb} ${primary.label} before its planned finish.`;
 	} else if (primary?.type === "not_started") {
-		strongestEvidence = `Operation ${driving.operationNumber} on ${driving.machineName} has not started after its planned start.`;
+		const productionLinkage = driving.executionEvidence?.productionLinkage;
+		const causeReview = driving.executionEvidence?.missedStartCauseReview;
+		strongestEvidence = `Operation ${driving.operationNumber} on ${driving.machineName} ${primary.label}.${
+			causeReview?.plannedStartIsWeeklyOff
+				? ` Its planned start falls on the configured weekly off.`
+				: ""
+		}${
+			causeReview?.previousCompletedRunOverranPlannedStart &&
+			causeReview.previousCompletedWorkOrderRef &&
+			causeReview.previousCompletedOperationNumber !== null &&
+			causeReview.previousCompletedRunGapHours !== null
+				? ` The previous completed run on ${driving.machineName}—work order ${causeReview.previousCompletedWorkOrderRef}, Operation ${causeReview.previousCompletedOperationNumber}—ended ${displayNumber(Math.abs(causeReview.previousCompletedRunGapHours))} hours after this operation was planned to start. This proves an initial machine-schedule conflict, but it explains only that recorded overlap and not the entire missed-start duration.`
+				: ""
+		}${
+			causeReview && (causeReview.largestDowntimeMinutes ?? 0) > 0
+				? ` ${driving.machineName} recorded a ${displayNumber(causeReview.largestDowntimeMinutes ?? 0)}-minute ${causeReview.largestDowntimeReason ?? "machine downtime"} period in the checked window, but it is not linked to this operation.`
+				: ""
+		}${
+			productionLinkage?.status === "unlinked_part_activity"
+				? ` Part events were also recorded on ${driving.machineName}, but none are linked to this operation.`
+				: ""
+		}`;
 	} else if (primary?.type === "upstream_blocked") {
-		strongestEvidence = `An earlier routing step is still open ahead of Operation ${driving.operationNumber} on ${driving.machineName}.`;
+		const blockingNumbers = driving.routing.blockingUpstreamOperations.map(
+			(operation) => operation.operationNumber,
+		);
+		strongestEvidence = `${joinOperationNumbers(blockingNumbers)} ${
+			blockingNumbers.length === 1 ? "is" : "are"
+		} still open ahead of Operation ${driving.operationNumber} on ${driving.machineName}. This means the later operation may inherit delay if the earlier step prevents it from starting; it does not prove that past delay has already been inherited because the dependency is inferred from operation sequence rather than a confirmed predecessor link.`;
 	}
 
 	let consequence: string | null = null;
@@ -1408,9 +1574,20 @@ function buildNarrativeBrief(input: {
 			}
 			if (relationship.type === "machine_contention") {
 				const count = (relationship.statementData.overlappingOperationIds as number[]).length;
+				const workOrders = relationship.statementData.overlappingWorkOrders as string[];
+				const operationNumbers = relationship.statementData.overlappingOperationNumbers as number[];
+				const operationNames = relationship.statementData.overlappingOperationNames as string[];
+				const competingWork = workOrders
+					.map(
+						(workOrderRef, index) =>
+							`work order ${workOrderRef}, Operation ${operationNumbers[index] ?? "not recorded"} (${operationNames[index] ?? "operation name not recorded"})`,
+					)
+					.join("; ");
 				return `${driving.machineName} also has ${count} other open operation${
 					count === 1 ? "" : "s"
-				} in overlapping planned windows, so shared capacity may add further schedule pressure.`;
+				} in overlapping planned windows${
+					competingWork ? `: ${competingWork}` : ""
+				}. These are planned overlaps, so they indicate shared-capacity pressure without proving the operations are dispatch-ready at the same time.`;
 			}
 			if (relationship.type === "flow_fragmentation") {
 				return `${relationship.label} This is a flow warning based on the recorded production pattern.`;
@@ -1443,7 +1620,13 @@ function buildNarrativeBrief(input: {
 			.replace(/^1 production time logs exceed/i, "one production time log exceeds"),
 	);
 	let importantDistinction: string;
-	if (severity === "watch" && typeof lateHours === "number" && shortfallHours !== null) {
+	const productionLinkage = driving.executionEvidence?.productionLinkage;
+	if (typeof lateHours !== "number" && driving.workOrderImpact.routingBasis === "unavailable") {
+		importantDistinction =
+			"A work-order late-hour total is not calculated because the database does not confirm predecessor and parallel-operation relationships. The operation-level risk remains visible, but it is not converted into an unsupported delivery-delay forecast.";
+	} else if (productionLinkage?.status === "unlinked_part_activity") {
+		importantDistinction = `${driving.machineName} has recorded machine part activity, but it cannot be attributed to Operation ${driving.operationNumber} because the events lack production-run and scheduled-operation links. The finish estimate therefore cannot use those cycles and currently uses the planned cycle time.`;
+	} else if (severity === "watch" && typeof lateHours === "number" && shortfallHours !== null) {
 		importantDistinction = `Watch describes the remaining ${displayNumber(shortfallHours)}-hour production shortfall, not the total work-order delay. The work order is still projected ${displayNumber(lateHours)} hours late because its planned completion has already passed.`;
 	} else if (diagnosis.primaryRiskNature === "measured_execution") {
 		const routingConfidence = diagnosis.confidence.routingImpact;
@@ -1481,6 +1664,19 @@ function buildNarrativeBrief(input: {
 				? "The remaining production time uses recorded execution; later-operation effects use the available routing order."
 				: "The remaining production time currently uses the planned cycle because no measured cycle is available.";
 	}
+	const missedStartCauseReview = driving.executionEvidence?.missedStartCauseReview;
+	const rootCauseSummary = hasSupportedShopFloorCause
+		? "A directly linked shop-floor cause is available in the approved evidence."
+		: primary?.type === "not_started"
+			? missedStartCauseReview?.previousCompletedRunOverranPlannedStart &&
+				missedStartCauseReview.previousCompletedRunGapHours !== null
+				? `The records prove that the previous completed machine run overlapped this planned start by ${displayNumber(Math.abs(missedStartCauseReview.previousCompletedRunGapHours))} hours. That supports an initial schedule conflict, but unlinked later machine events cannot prove why the operation remained unstarted after that overlap.`
+				: "The records prove that the planned start was missed without a linked production start, but machine events in the window are not linked to this operation, so they cannot prove the physical reason for the missed start."
+			: primary?.type === "capacity_shortfall"
+				? "The records prove a schedule-capacity shortfall, but they do not link that shortfall to a specific physical cause; missing or unusable execution records mean the remaining duration uses planned cycle time."
+				: primary?.type === "upstream_blocked"
+					? "The records show an earlier open routing step, but no confirmed predecessor link proves that its delay has already transferred to this operation."
+					: "No directly linked shop-floor cause is established by the available records.";
 	return {
 		workOrderRef,
 		severity,
@@ -1512,10 +1708,8 @@ function buildNarrativeBrief(input: {
 		importantDistinction,
 		rootCauseStatus: {
 			status: hasSupportedShopFloorCause ? "established" : "not_established",
-			visibleInParagraph: false,
-			summary: hasSupportedShopFloorCause
-				? "A directly linked shop-floor cause is available in the approved evidence."
-				: "No directly linked shop-floor cause is established by the available records.",
+			visibleInParagraph: !hasSupportedShopFloorCause,
+			summary: rootCauseSummary,
 		},
 		projectedFinish: displayUtcDay(driving.workOrderImpact.projectedWorkOrderFinishDate),
 		approvedClaims: claims.map((claim) => ({
@@ -1550,19 +1744,24 @@ function buildNarrativeBrief(input: {
 }
 
 function deterministicNarrative(brief: OtdSupervisorNarrativeBrief): string {
+	const projectionUnavailable = !brief.approvedClaims.some(
+		(claim) => claim.type === "work_order_lateness",
+	);
 	const narrative = [
 		brief.outcome.label,
+		projectionUnavailable ? brief.importantDistinction : null,
 		`${brief.diagnosis.finding} ${brief.diagnosis.whyItMatters}`,
 		brief.strongestEvidence,
 		brief.consequence,
 		brief.portfolioPattern,
 		brief.probabilisticOutlook,
-		brief.importantDistinction,
+		projectionUnavailable ? null : brief.importantDistinction,
+		brief.rootCauseStatus.visibleInParagraph ? brief.rootCauseStatus.summary : null,
 	]
 		.filter((sentence): sentence is string => sentence !== null)
 		.join(" ");
 	const sentences = narrative.split(/(?<=[.!?])\s+(?=[A-Z])/u);
-	return sentences.slice(0, 6).join(" ").trim();
+	return sentences.slice(0, 7).join(" ").trim();
 }
 
 function buildEntityPanels(
@@ -1815,6 +2014,10 @@ function buildEntityPanels(
 	});
 	const machinePanels = operations.map((operation) => {
 		const overlaps = operation.machineContention?.overlappingOperations ?? [];
+		const overlapDetails = overlaps.map(
+			(overlap) =>
+				`work order ${overlap.workOrderRef}, Operation ${overlap.operationNumber} (${overlap.operationName}), planned ${displayUtcDate(overlap.plannedStartDate) ?? "date unavailable"} to ${displayUtcDate(overlap.plannedFinishDate) ?? "date unavailable"}`,
+		);
 		const recordedDowntime = operation.downtimeSignals.filter(
 			(signal) => signal.proofStrength === "recorded" && signal.lostHours > 0,
 		);
@@ -1826,7 +2029,7 @@ function buildEntityPanels(
 				: overlaps.length > 0
 					? `${overlaps.length} other open operation${
 							overlaps.length === 1 ? "" : "s"
-						} have overlapping planned windows.`
+						} have overlapping planned windows: ${overlapDetails.join("; ")}.`
 					: operation.upcomingUnavailabilityHours > 0
 						? `${operation.upcomingUnavailabilityHours} upcoming unavailable hours are recorded in the planning window.`
 						: "No additional machine constraint is proven by the supplied evidence.";
@@ -1838,6 +2041,7 @@ function buildEntityPanels(
 				`operationNumber ${operation.operationNumber}`,
 				`operationName ${operation.operationName}`,
 				`overlappingOperations ${overlaps.length}`,
+				...overlapDetails.map((detail) => `overlappingOperation ${detail}`),
 				`upcomingUnavailabilityHours ${operation.upcomingUnavailabilityHours}`,
 			],
 			[

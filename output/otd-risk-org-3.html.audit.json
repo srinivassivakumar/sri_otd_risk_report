@@ -1,0 +1,29 @@
+{
+  "model": "codex/gpt-5.6-sol",
+  "narrativesReturned": 5,
+  "llmNarrativesAccepted": 5,
+  "fallbackNarratives": 0,
+  "rejected": [],
+  "narratives": [
+    {
+      "workOrderRef": "20047845",
+      "explanation": "Operation 40 MILLING on VMC-20 is past its planned finish, with no scheduled time left before plan and an estimated about 60 hours of production still required. That capacity shortfall means work order 20047845 is expected to finish about 168.8 hours late. Operation 50, Operation 60 and Operation 70 follow in the routing and may inherit the delay if Operation 40 does not finish. The schedule calculation indicates that restoring Operation 40 to plan reduces projected lateness by about 12.5 hours, although that relationship is inferred. No measured production cycle is available because one production time log has zero duration and another appears stale and unclosed. The records prove the shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production."
+    },
+    {
+      "workOrderRef": "20045926",
+      "explanation": "Operation 40 TURNING on CNCT-04 is past its planned finish and is advancing slower than the controller-reported cycle suggests. Recorded production shows that 52.8% of measured part-to-part elapsed time is outside the machine-reported cycle. This difference is measured between sequential completed-part events and the controller-reported cycle, which means the slowdown is supported by production records. Operation 50 follows in the routing and may inherit the delay if Operation 40 does not finish. Work order 20045926 is expected to finish about 220.2 hours late, while the inferred schedule comparison shows that restoring Operation 40 to plan reduces projected lateness by about 74.1 hours. Recorded production proves the slowdown at this operation, but later-operation effects come only from routing order, and no directly linked shop-floor cause is established by the available records."
+    },
+    {
+      "workOrderRef": "20047813",
+      "explanation": "Operation 50 MILLING on VMC-23 is past its planned finish, with no scheduled time left before plan and an estimated about 15 hours of production still required. That shortfall means work order 20047813 is expected to finish about 141 hours late. Operation 70 follows in the routing and may inherit the delay if Operation 50 does not finish. The schedule calculation indicates that restoring Operation 50 to plan reduces projected lateness by about 9 hours, although that relationship is inferred. No measured production cycle is available, and no production quantity is recorded for this operation. The records prove the capacity shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production."
+    },
+    {
+      "workOrderRef": "20047910",
+      "explanation": "Operation 40 MILLING on VMC-19 is past its planned finish, with no scheduled time left before plan and an estimated about 75 hours of production still required. That capacity shortfall means work order 20047910 is expected to finish about 138.8 hours late. Comparable open work is split across 2 machines and interrupted by 5 other planned operations. This is a flow warning based on the recorded production pattern, not proof that the fragmentation caused this operation's delay. No measured production cycle is available, and no production quantity is recorded for Operation 40. The records prove the shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production."
+    },
+    {
+      "workOrderRef": "20047812",
+      "explanation": "Operation 50 MILLING on VMC-23 is past its planned finish, with no scheduled time left before plan and an estimated about 15 hours of production still required. That shortfall means work order 20047812 is expected to finish about 135 hours late. Operation 70 follows in the routing and may inherit the delay if Operation 50 does not finish. The schedule calculation indicates that restoring Operation 50 to plan reduces projected lateness by about 9 hours, although that relationship is inferred. No measured production cycle is available, and no production quantity is recorded for this operation. The records prove the capacity shortfall but not a specific physical cause, so the estimated remaining duration uses planned cycle time rather than recorded production."
+    }
+  ]
+}

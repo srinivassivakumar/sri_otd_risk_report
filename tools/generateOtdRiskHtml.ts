@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { defineTool } from "@flue/runtime";
 import * as v from "valibot";
-import { commitOtdRiskSnapshot } from "../state/otdRiskHistory.js";
+import { commitOtdRiskSnapshot, OTD_RISK_CALCULATION_VERSION } from "../state/otdRiskHistory.js";
 import type { OtdRiskDiagnosis } from "./otdRiskDiagnosis.js";
 import type { DataSourceVerification } from "./verifyDataSource.js";
 
@@ -146,8 +146,100 @@ function firstSentence(value: string): string {
 	);
 }
 
-function conciseItems(values: string[], maximum: number): string {
-	return values.slice(0, maximum).join("; ");
+const INPUT_EXPLANATIONS: Record<string, string> = {
+	actualRate: "how many units the operation is currently producing each hour",
+	actualStartTime: "when production actually began",
+	actualSetupMinutes: "setup time recorded from the production run",
+	attributedToTargetOperationSamples:
+		"machine part events directly linked to this scheduled operation",
+	calculationTime: "the exact report snapshot time used as 'now' in the calculation",
+	calendarIds: "factory calendars used to identify working and non-working days",
+	calendarTimezone: "local factory timezone used for dates and shifts",
+	completedOperationSampleSize: "number of completed operations used for the comparison",
+	currentCycleTimeMinutes: "current time needed to make one unit",
+	currentLateHours: "lateness predicted by the current report",
+	cycleTimeSource: "whether cycle time came from live production, history, or the plan",
+	changePerElapsedHour:
+		"forecast change divided by the clock time between the two reports; this is supporting context, not the displayed change",
+	drivingOperationImpactHours: "lateness removed if this operation returned to plan",
+	drivingScheduledOperationId: "internal record for the operation affecting delivery most",
+	globalBreaksApplied: "factory-wide breaks removed from available working time",
+	historicalMedianCycleTimeMinutes: "typical time needed per unit in similar completed work",
+	hoursShort: "extra production hours needed beyond the time still available",
+	elapsedHours: "clock time between the previous report and the current report",
+	machineUnavailableDatesExcluded: "dates when the assigned machine cannot be used",
+	machineDowntimeEventCount:
+		"number of recorded machine stoppages that overlap the time being checked",
+	machineDowntimeMinutes:
+		"total minutes covered by those machine stoppages during the checked time",
+	largestDowntimeMinutes: "length of the longest recorded machine stoppage",
+	notStarted: "whether the planned start passed without a linked production-run start",
+	openPausedRunCount:
+		"older production runs on the same machine that still have a paused status and no end time",
+	operatorAssignmentCountAtPlannedStart:
+		"number of operator assignments recorded for the machine when this operation was planned to start",
+	operatorAttendanceEvidenceAvailable:
+		"whether attendance or leave records are connected well enough to confirm that an assigned operator was physically present",
+	partActivitySamplesInPlannedWindow:
+		"machine part events recorded between the planned start and the report time or planned finish",
+	partCounterIncrease: "change in the machine's part counter during the checked window",
+	plannedCycleTimeMinutes: "planned time allowed to make one unit",
+	plannedStartDate: "the time production was planned to begin",
+	plannedFinishDate: "delivery or operation finish time in the plan",
+	plannedSetupMinutes: "setup time allowed in the plan",
+	plannedMachineUnavailabilityReasons:
+		"recorded reasons the machine was planned to be unavailable on the start date",
+	plannedStartHolidayNames: "recorded factory holidays on the planned-start date",
+	plannedStartIsWeeklyOff:
+		"whether the operation was planned to start on a regular non-working day",
+	previousCompletedRunGapHours:
+		"time between the previous completed job ending on this machine and this operation's planned start; a positive value means the machine was free beforehand",
+	previousLateHours: "lateness predicted by the most recent earlier report",
+	plannedWorkOrderFinishDate: "planned finish time for the complete work order",
+	projectedFinishDate: "calculated finish time using the current evidence",
+	projectedWorkOrderFinishDate: "calculated finish time for the complete work order",
+	currentProjectedFinish: "the work-order finish calculated with the current delay",
+	quantityProduced: "number of units already recorded as completed",
+	remainingAvailableHours: "usable machine hours left after shifts, breaks, holidays, and closures",
+	remainingQuantity: "units still needed to reach the target",
+	requiredRate: "units per hour needed to finish on time",
+	recoverableDelayHours: "the calculated difference between the current and restored finish",
+	restoredToPlanFinish: "the work-order finish recalculated after restoring this operation to plan",
+	routingBasis: "rule used to decide the order of operations",
+	sampleSize: "number of cycle records used for the comparison",
+	scheduledOperationId: "internal database record for this operation",
+	shiftBreaksApplied: "shift breaks removed from available working time",
+	shiftIds: "factory shifts included in available working time",
+	targetQuantity: "total number of units required by the plan",
+	unlinkedPartActivitySamples:
+		"machine part events that have neither a production-run link nor a scheduled-operation link",
+	upcomingUnavailabilityHours: "future machine-closure hours before the planned finish",
+	upstreamBlocked: "whether an earlier unfinished operation may prevent this one from progressing",
+	weeklyOffDatesExcluded: "regular weekly non-working dates removed from capacity",
+	holidayDatesExcluded: "holiday dates removed from available capacity",
+};
+
+function humanizeInputLabel(label: string): string {
+	return label
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.replaceAll("_", " ")
+		.replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function formatEvidenceInput(input: string): string {
+	const match = input.trim().match(/^([A-Za-z][A-Za-z0-9_]*)\s+(.+)$/);
+	if (!match) {
+		return `${input.trim()} — Recorded or calculated evidence used for this result.`;
+	}
+	const [, rawLabel = "", value = ""] = match;
+	const explanation =
+		INPUT_EXPLANATIONS[rawLabel] ??
+		`the ${humanizeInputLabel(rawLabel).toLowerCase()} value used for this result`;
+	return `${humanizeInputLabel(rawLabel)}: ${value} — ${explanation.charAt(0).toUpperCase()}${explanation.slice(1)}.`;
+}
+
+function formatEvidenceInputs(inputs: string[]): string {
+	return inputs.map(formatEvidenceInput).join("\n");
 }
 
 function formatSourceRecord(record: string): string {
@@ -193,9 +285,9 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 	const sections: EvidenceSection[] =
 		panel.entityType === "metric" || panel.entityType === undefined
 			? [
-					["Why", firstSentence(panel.why)],
+					["Why", panel.why],
 					["Calculation", panel.calculation],
-					["Key inputs", conciseItems(panel.inputsUsed, 4)],
+					["Inputs used", formatEvidenceInputs(panel.inputsUsed)],
 					["Exact database location", sourceRecords],
 				]
 			: panel.entityType === "routing_step"
@@ -203,6 +295,7 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 						["Relationship", firstSentence(panel.whatItDoes ?? panel.why)],
 						["Operational effect", firstSentence(panel.whyItMatters ?? panel.why)],
 						["Evidence used", evidenceBasis(panel)],
+						["Inputs used", formatEvidenceInputs(panel.inputsUsed)],
 						["Exact database location", sourceRecords],
 					]
 				: panel.entityType === "cause_or_signal" && !panel.whatItDoes
@@ -210,6 +303,7 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 							["Signal detected", firstSentence(panel.currentState ?? panel.why)],
 							["Why it may matter", firstSentence(panel.whyItMatters ?? panel.why)],
 							["Evidence used", evidenceBasis(panel)],
+							["Inputs used", formatEvidenceInputs(panel.inputsUsed)],
 							["Exact database location", sourceRecords],
 						]
 					: [
@@ -221,6 +315,7 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 									panel.currentState ?? "No additional current-state evidence is available.",
 								),
 							],
+							["Inputs used", formatEvidenceInputs(panel.inputsUsed)],
 							["Exact database location", sourceRecords],
 						];
 	const evidenceLevelLabel =
@@ -234,14 +329,15 @@ function renderEvidencePanel(panel: EvidencePanel, visibleLabel = escapeHtml(pan
 	const badges = evidenceLevelLabel
 		? `<span class="evidence-badges"><span class="evidence-badge evidence-badge-${escapeHtml(panel.evidenceLevel ?? "unclassified")}">${escapeHtml(evidenceLevelLabel)}</span></span>`
 		: "";
-	const content = `${badges}${sections
+	const content = `<span class="evidence-dialog-header"><strong>How this was calculated</strong><button type="button" class="evidence-close" aria-label="Close calculation details">Close</button></span>${badges}${sections
+		.filter(([, value]) => value.trim().length > 0)
 		.map(
 			([title, value]) =>
 				`<span class="evidence-section"><span class="evidence-title">${escapeHtml(title ?? "")}</span>${escapeHtml(value ?? "")}</span>`,
 		)
 		.join("")}`;
 	const ariaLabel = escapeHtml(`Show evidence for ${panel.label}`);
-	return `<span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="${ariaLabel}">${visibleLabel}</button><span class="evidence-popover" role="tooltip">${content}</span></span>`;
+	return `<span class="evidence-trigger"><button type="button" class="evidence-button" aria-expanded="false" aria-label="${ariaLabel}">${visibleLabel}</button><span class="evidence-popover" role="dialog" aria-modal="true" aria-label="${ariaLabel}"><span class="evidence-dialog-card">${content}</span></span></span>`;
 }
 
 function evidenceLabelKey(label: string): string {
@@ -400,8 +496,12 @@ export function renderWorkOrderSection(
 	const workOrderLabel = `Work order ${workOrder.workOrderRef}`;
 	const projectedLate =
 		workOrder.projectedWorkOrderLateHours === null
-			? "Not available"
+			? "Not calculated"
 			: `About ${Number(workOrder.projectedWorkOrderLateHours.toFixed(1))} hours`;
+	const projectedLateCaption =
+		workOrder.projectedWorkOrderLateHours === null
+			? "until routing is confirmed"
+			: "projected late";
 	const lateEvidenceLabel =
 		workOrder.projectedWorkOrderLateHours === null
 			? projectedLate
@@ -440,7 +540,7 @@ export function renderWorkOrderSection(
 			projectedFinishDate: workOrder.projectedWorkOrderFinishDate,
 			evidencePanels: workOrder.evidencePanels,
 		},
-		usedEvidenceLabels,
+		new Set<string>(),
 	);
 	return `
     <section class="work-order-section" data-work-order="${escapeHtml(workOrder.workOrderRef)}">
@@ -452,7 +552,7 @@ export function renderWorkOrderSection(
           </div>
         </div>
         <div class="work-order-metrics">
-          <span><strong>${renderedProjectedLate}</strong> projected late</span>
+          <span><strong>${renderedProjectedLate}</strong> ${projectedLateCaption}</span>
         </div>
       </div>
       <div class="work-order-summary">
@@ -492,16 +592,10 @@ export function renderHtml(
 					.join("");
 
 	const totalOps = Array.from(machines.values()).reduce((sum, g) => sum + g.ops.length, 0);
-	const tools = metadata.toolsUsed.length > 0 ? metadata.toolsUsed.join(", ") : "None";
-	const evidenceComponents =
-		metadata.evidenceComponentsUsed && metadata.evidenceComponentsUsed.length > 0
-			? metadata.evidenceComponentsUsed.join(", ")
-			: "None";
+	const tools = [
+		...new Set([...(metadata.toolsUsed ?? []), ...(metadata.evidenceComponentsUsed ?? [])]),
+	].join(", ");
 	const skills = metadata.skillsUsed.length > 0 ? metadata.skillsUsed.join(", ") : "None";
-	const narrativeSummary =
-		metadata.narrativeSource === "llm with validated fallback"
-			? `${metadata.llmNarratives ?? 0} LLM-authored, ${metadata.fallbackNarratives ?? 0} fallback`
-			: "Deterministic";
 	const dataSource = metadata.dataSource;
 
 	return `<!DOCTYPE html>
@@ -549,11 +643,16 @@ export function renderHtml(
     .op-name { width: 13rem; }
     .planned-finish, .projected-finish { width: 8.5rem; white-space: nowrap; }
     .explanation { width: auto; }
-    .evidence-trigger { color: #344054; display: inline-block; position: relative; }
-    .evidence-button { appearance: none; background: transparent; border: 0; border-bottom: 1px dotted #475467; color: inherit; cursor: help; font: inherit; margin: 0; padding: 0; text-align: inherit; }
+    .evidence-trigger { color: #344054; display: inline; }
+    .evidence-button { appearance: none; background: transparent; border: 0; border-bottom: 1px solid #475467; color: inherit; cursor: pointer; font: inherit; margin: 0; padding: 0; text-align: inherit; }
     .evidence-button:focus-visible { border-radius: 2px; outline: 2px solid #1570ef; outline-offset: 2px; }
-    .evidence-popover { background: #101828; border-radius: 6px; box-shadow: 0 12px 32px rgba(15,23,42,0.22); color: #fff; display: none; font-size: 0.78rem; left: 0; line-height: 1.45; max-height: calc(100vh - 1rem); max-width: min(28rem, calc(100vw - 1rem)); min-width: min(18rem, calc(100vw - 1rem)); overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem; position: fixed; top: 0; white-space: normal; width: max-content; z-index: 10000; }
-    .evidence-trigger:hover .evidence-popover, .evidence-trigger:focus-within .evidence-popover, .evidence-trigger.is-open .evidence-popover { display: block; }
+    .evidence-popover { align-items: center; background: rgba(15, 23, 42, 0.62); color: #fff; display: none; font-size: 0.82rem; inset: 0; justify-content: center; line-height: 1.55; padding: 1rem; position: fixed; white-space: normal; z-index: 2147483647; }
+    .evidence-popover.is-visible { display: flex; }
+    .evidence-dialog-card { background: #101828; border: 1px solid #344054; border-radius: 10px; box-shadow: 0 20px 48px rgba(15,23,42,0.45); display: block; max-height: calc(100vh - 2rem); max-width: 42rem; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; width: 100%; }
+    .evidence-dialog-header { align-items: center; border-bottom: 1px solid #344054; display: flex; font-size: 0.95rem; justify-content: space-between; margin-bottom: 0.85rem; padding-bottom: 0.7rem; }
+    .evidence-close { appearance: none; background: #fff; border: 0; border-radius: 6px; color: #101828; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 700; padding: 0.4rem 0.7rem; }
+    .evidence-close:hover { background: #eaecf0; }
+    body.evidence-dialog-open { overflow: hidden; }
     .evidence-section { display: block; margin-bottom: 0.55rem; white-space: pre-line; }
     .evidence-section:last-child { margin-bottom: 0; }
     .evidence-title { color: #fed7aa; display: block; font-weight: 700; margin-bottom: 0.15rem; }
@@ -564,9 +663,6 @@ export function renderHtml(
     .evidence-badge-inferred { background: #854a0e; border-color: #f79009; }
     .evidence-badge-correlated { background: #7a2e0e; border-color: #f97066; }
     .evidence-badge-unavailable { background: #475467; border-color: #98a2b3; }
-    .confidence-high { border-color: #6ce9a6; }
-    .confidence-moderate { border-color: #fec84b; }
-    .confidence-low, .confidence-none { border-color: #fda29b; }
     .severity-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 5.5rem; padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
     .severity-at-risk { background: #fee4e2; color: #b42318; }
     .severity-watch { background: #fef0c7; color: #b54708; }
@@ -616,10 +712,8 @@ export function renderHtml(
 	    <div class="metadata-item"><span class="metadata-label">Mode</span><span class="metadata-value">${escapeHtml(metadata.executionMode)}</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Model</span><span class="metadata-value">${escapeHtml(metadata.model)}</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Model runtime</span><span class="metadata-value">${escapeHtml(metadata.modelRuntime ?? "Not recorded")}</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Workflow tools</span><span class="metadata-value">${escapeHtml(tools)}</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Evidence calculations</span><span class="metadata-value">${escapeHtml(evidenceComponents)}</span></div>
+	    <div class="metadata-item"><span class="metadata-label">Tools used</span><span class="metadata-value">${escapeHtml(tools || "None")}</span></div>
 	    <div class="metadata-item"><span class="metadata-label">Skills used</span><span class="metadata-value">${escapeHtml(skills)}</span></div>
-	    <div class="metadata-item"><span class="metadata-label">Narratives</span><span class="metadata-value">${escapeHtml(narrativeSummary)}</span></div>
 	    ${
 				dataSource
 					? `<div class="metadata-item"><span class="metadata-label">Data source</span><span class="metadata-value">${escapeHtml(`${dataSource.configuredHost} / ${dataSource.database}`)}</span></div>
@@ -635,82 +729,50 @@ export function renderHtml(
   ${sections}
   </div>
   <script>
-    const evidenceViewportMargin = 8;
-    const evidencePopoverGap = 8;
+    function evidencePopoverFor(trigger) {
+      return trigger?._evidencePopover ?? null;
+    }
 
-    function positionEvidencePopover(trigger) {
+    function closeEvidenceDialog(trigger, restoreFocus = true) {
+      const popover = evidencePopoverFor(trigger);
+      const button = trigger.querySelector(".evidence-button");
+      if (!popover || !button) return;
+      trigger.classList.remove("is-open");
+      popover.classList.remove("is-visible");
+      button.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("evidence-dialog-open");
+      if (restoreFocus) button.focus();
+    }
+
+    document.querySelectorAll(".evidence-trigger").forEach((trigger, index) => {
       const button = trigger.querySelector(".evidence-button");
       const popover = trigger.querySelector(".evidence-popover");
-      if (!button || !popover) return;
+      const closeButton = popover?.querySelector(".evidence-close");
+      if (!button || !popover || !closeButton) return;
+      popover.id = "evidence-dialog-" + index;
+      button.setAttribute("aria-controls", popover.id);
+      trigger._evidencePopover = popover;
+      document.body.appendChild(popover);
 
-      popover.style.visibility = "hidden";
-      popover.style.left = "0px";
-      popover.style.top = "0px";
-      const buttonRect = button.getBoundingClientRect();
-      const popoverRect = popover.getBoundingClientRect();
-      if (popoverRect.width === 0 || popoverRect.height === 0) {
-        popover.style.visibility = "";
-        return;
-      }
-
-      const usableWidth = Math.max(0, window.innerWidth - evidenceViewportMargin * 2);
-      const usableHeight = Math.max(0, window.innerHeight - evidenceViewportMargin * 2);
-      const popoverWidth = Math.min(popoverRect.width, usableWidth);
-      const popoverHeight = Math.min(popoverRect.height, usableHeight);
-      const idealLeft = buttonRect.left + buttonRect.width / 2 - popoverWidth / 2;
-      const left = Math.min(
-        Math.max(evidenceViewportMargin, idealLeft),
-        window.innerWidth - popoverWidth - evidenceViewportMargin,
-      );
-      const top = buttonRect.top - evidencePopoverGap - popoverHeight;
-
-      popover.style.left = Math.round(left) + "px";
-      popover.style.top = Math.round(top) + "px";
-      popover.style.visibility = "visible";
-      popover.dataset.placement = "top";
-    }
-
-    function positionVisibleEvidencePopovers() {
-      document
-        .querySelectorAll(
-          ".evidence-trigger:hover, .evidence-trigger:focus-within, .evidence-trigger.is-open",
-        )
-        .forEach((trigger) => positionEvidencePopover(trigger));
-    }
-
-    document.querySelectorAll(".evidence-button").forEach((button) => {
-      const trigger = button.closest(".evidence-trigger");
-      trigger.addEventListener("mouseenter", () => {
-        requestAnimationFrame(() => positionEvidencePopover(trigger));
-      });
-      trigger.addEventListener("focusin", () => {
-        requestAnimationFrame(() => positionEvidencePopover(trigger));
-      });
       button.addEventListener("click", () => {
-        const opening = !trigger.classList.contains("is-open");
         document.querySelectorAll(".evidence-trigger.is-open").forEach((item) => {
-          item.classList.remove("is-open");
-          item.querySelector(".evidence-button")?.setAttribute("aria-expanded", "false");
+          closeEvidenceDialog(item, false);
         });
-        trigger.classList.toggle("is-open", opening);
-        button.setAttribute("aria-expanded", String(opening));
-        if (opening) requestAnimationFrame(() => positionEvidencePopover(trigger));
+        trigger.classList.add("is-open");
+        button.setAttribute("aria-expanded", "true");
+        popover.classList.add("is-visible");
+        document.body.classList.add("evidence-dialog-open");
+        closeButton.focus();
       });
-      button.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          button.closest(".evidence-trigger")?.classList.remove("is-open");
-          button.setAttribute("aria-expanded", "false");
-          button.focus();
-        }
+      closeButton.addEventListener("click", () => closeEvidenceDialog(trigger));
+      popover.addEventListener("click", (event) => {
+        if (event.target === popover) closeEvidenceDialog(trigger);
       });
     });
-    window.addEventListener("resize", positionVisibleEvidencePopovers);
-    window.addEventListener("scroll", positionVisibleEvidencePopovers, true);
-    document.addEventListener("click", (event) => {
-      if (event.target.closest?.(".evidence-trigger")) return;
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
       document.querySelectorAll(".evidence-trigger.is-open").forEach((item) => {
-        item.classList.remove("is-open");
-        item.querySelector(".evidence-button")?.setAttribute("aria-expanded", "false");
+        closeEvidenceDialog(item);
       });
     });
   </script>
@@ -734,6 +796,7 @@ export async function generateRiskHtml(
 		try {
 			await commitOtdRiskSnapshot(organizationId, {
 				capturedAt: metadata.dataSource.snapshotTime,
+				calculationVersion: OTD_RISK_CALCULATION_VERSION,
 				items: workOrders.map((workOrder) => ({
 					workOrderRef: workOrder.workOrderRef,
 					projectedLateHours: workOrder.projectedWorkOrderLateHours,

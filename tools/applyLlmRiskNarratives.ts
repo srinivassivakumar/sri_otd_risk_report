@@ -30,8 +30,13 @@ function validateNarrative(explanation: string, evidence: OtdRiskNarrativeEviden
 			return `Narrative contains unsupported number ${numericValue}.`;
 		}
 	}
-	if (evidence.notStarted && !/not (?:yet )?started/i.test(value)) {
-		return "Not-started evidence is not stated explicitly.";
+	if (
+		evidence.notStarted &&
+		!/\bno linked production(?:-run)? start\b|\bno production run is linked\b|\bnot (?:yet )?started\b/i.test(
+			value,
+		)
+	) {
+		return "Missing linked-production-start evidence is not stated explicitly.";
 	}
 	if (
 		/\b(caused by|because of|due to)\b.*\b(spindle|operator|material|quality|tooling|maintenance)\b/i.test(

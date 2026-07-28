@@ -1,0 +1,17 @@
+{
+  "model": "codex/gpt-5.6-sol",
+  "narrativesReturned": 2,
+  "llmNarrativesAccepted": 2,
+  "fallbackNarratives": 0,
+  "rejected": [],
+  "narratives": [
+    {
+      "workOrderRef": "20045926",
+      "explanation": "Work order 20045926 is expected to finish about 141.9 hours late. Operation 40 on CNCT-04 is the main concern because it still needs about 31.1 hours of production, even though its planned finish has passed. Operation 50 comes next in the routing and may inherit this delay if Operation 40 does not finish. The available records do not establish the shop-floor cause of the measured schedule risk. Confidence in the remaining duration is high, while confidence in the complete routing projection is low."
+    },
+    {
+      "workOrderRef": "20047792",
+      "explanation": "Work order 20047792 is expected to finish about 244.9 hours late. Operation 50 on VMC-25 is the main concern because it is estimated to still need about 30 hours of production, even though its planned finish has passed. It currently creates the largest calculated effect on this work order's projected finish. The available records do not establish the shop-floor cause of the measured schedule risk. Confidence in the remaining duration is moderate because it is estimated from planned cycle time, while confidence in the complete routing projection is moderate."
+    }
+  ]
+}

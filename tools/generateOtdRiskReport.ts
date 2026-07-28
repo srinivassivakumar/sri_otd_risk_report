@@ -74,6 +74,7 @@ export const OTD_EVIDENCE_COMPONENTS = [
 	"getHistoricalComparableRuns",
 	"getDowntimeCauseSignals",
 	"getOperationExecutionEvidence",
+	"detectProductionLinkageGap",
 	"summarizeCycleFlow",
 	"validateTelemetryProvenance",
 	"buildRoutingContext",
@@ -268,7 +269,9 @@ export interface OtdRiskNarrativeEvidence {
 	actualRate: number | null;
 	remainingAvailableHours: number | null;
 	capacityCalendarEvidence?: CapacityCalendarEvidence;
+	plannedStartDate: string;
 	plannedFinishDate: string;
+	calculationTime: string;
 	projectedFinishDate: string | null;
 	remainingQuantity: number;
 	requiredCycleTimeMinutes: number | null;
@@ -693,7 +696,7 @@ async function prepareOrganizationRiskReportCore(
 			impact.projectedWorkOrderFinishDate &&
 			impact.projectedWorkOrderLateHours !== null
 		) {
-			impact.delayBreakdown = buildWorkOrderDelayBreakdown({
+			const delayBreakdown = buildWorkOrderDelayBreakdown({
 				plannedFinishDate: impact.plannedWorkOrderFinishDate,
 				calculationTime: now.toISOString(),
 				projectedFinishDate: impact.projectedWorkOrderFinishDate,
@@ -728,6 +731,11 @@ async function prepareOrganizationRiskReportCore(
 					};
 				}),
 			});
+			impact.delayBreakdown = delayBreakdown;
+			if (delayBreakdown.unattributedHours > 0.1) {
+				impact.projectedWorkOrderFinishDate = null;
+				impact.projectedWorkOrderLateHours = null;
+			}
 		}
 		workOrderImpactByRef.set(workOrderRef, impact);
 	}
@@ -893,7 +901,9 @@ async function prepareOrganizationRiskReportCore(
 				actualRate: features.actualRate,
 				remainingAvailableHours: features.remainingAvailableHours ?? null,
 				capacityCalendarEvidence: features.capacityCalendarEvidence,
+				plannedStartDate: operation.plannedStartDate,
 				plannedFinishDate: operation.plannedFinishDate,
+				calculationTime: now.toISOString(),
 				projectedFinishDate: features.projectedFinishDate,
 				remainingQuantity:
 					features.remainingQuantity ??

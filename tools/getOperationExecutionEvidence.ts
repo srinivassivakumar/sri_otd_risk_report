@@ -69,10 +69,54 @@ export interface FlowFragmentationEvidence {
 	peerScheduledOperationIds: number[];
 }
 
+export interface ProductionLinkageEvidence {
+	status:
+		| "linked_production_start"
+		| "unlinked_part_activity"
+		| "no_part_activity_observed"
+		| "machine_not_assigned";
+	linkedProductionRunCount: number;
+	linkedActualStartTime: string | null;
+	partActivitySamplesInPlannedWindow: number;
+	attributedToTargetOperationSamples: number;
+	unlinkedPartActivitySamples: number;
+	otherOperationLinkedSamples: number;
+	partCounterIncrease: number | null;
+	firstPartActivityTime: string | null;
+	latestPartActivityTime: string | null;
+	organizationTelemetryKey: string | null;
+	machineTelemetryKey: string | null;
+	sourceRecords: string[];
+}
+
+export interface MissedStartCauseReview {
+	previousCompletedWorkOrderRef: string | null;
+	previousCompletedOperationNumber: number | null;
+	previousCompletedEndTime: string | null;
+	previousCompletedRunGapHours: number | null;
+	previousCompletedRunOverranPlannedStart: boolean;
+	openPausedRunCount: number;
+	openPausedWorkOrders: string[];
+	machineDowntimeEventCount: number;
+	machineDowntimeMinutes: number;
+	linkedDowntimeEventCount: number;
+	largestDowntimeMinutes: number | null;
+	largestDowntimeReason: string | null;
+	plannedStartIsWeeklyOff: boolean;
+	plannedStartHolidayNames: string[];
+	plannedMachineUnavailabilityReasons: string[];
+	operatorAssignmentCountAtPlannedStart: number;
+	operatorAttendanceEvidenceAvailable: boolean;
+	calendarTimezone: string | null;
+	sourceRecords: string[];
+}
+
 export interface OperationExecutionEvidence {
 	schemaCapabilities: ExecutionSchemaCapabilities;
 	cycleFlow: CycleFlowEvidence;
 	telemetryProvenance: TelemetryProvenanceEvidence;
+	productionLinkage: ProductionLinkageEvidence;
+	missedStartCauseReview: MissedStartCauseReview | null;
 	pauseReasons: PauseReasonEvidence[];
 	plannerLineage: PlannerLineageEvidence | null;
 	flowFragmentation: FlowFragmentationEvidence | null;
@@ -98,6 +142,28 @@ interface ProvenanceRow {
 	run_operation_mismatch_samples: number | string;
 	cached_identity_mismatch_samples: number | string;
 	outside_run_boundary_samples: number | string;
+}
+
+interface ProductionLinkageRow {
+	organization_telemetry_key: string | null;
+	machine_telemetry_key: string | null;
+	linked_run_count: number | string;
+	linked_actual_start_time: string | Date | null;
+	part_activity_samples: number | string;
+	attributed_target_samples: number | string;
+	unlinked_part_activity_samples: number | string;
+	other_operation_linked_samples: number | string;
+	min_part_count: number | string | null;
+	max_part_count: number | string | null;
+	first_part_activity_time: string | Date | null;
+	latest_part_activity_time: string | Date | null;
+}
+
+interface MissedStartTargetRow {
+	machine_id: number | null;
+	planned_start_date: string | Date;
+	planned_finish_date: string | Date;
+	snapshot_time: string | Date;
 }
 
 function round(value: number, digits = 2): number {
@@ -254,6 +320,252 @@ export function summarizeTelemetryProvenance(
 	};
 }
 
+function isoOrNull(value: string | Date | null | undefined): string | null {
+	if (value === null || value === undefined) return null;
+	const parsed = new Date(value);
+	return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+export function summarizeProductionLinkage(
+	row: ProductionLinkageRow | undefined,
+): ProductionLinkageEvidence {
+	const machineTelemetryKey = row?.machine_telemetry_key ?? null;
+	const linkedProductionRunCount = Number(row?.linked_run_count ?? 0);
+	const partActivitySamplesInPlannedWindow = Number(row?.part_activity_samples ?? 0);
+	const attributedToTargetOperationSamples = Number(row?.attributed_target_samples ?? 0);
+	const unlinkedPartActivitySamples = Number(row?.unlinked_part_activity_samples ?? 0);
+	const otherOperationLinkedSamples = Number(row?.other_operation_linked_samples ?? 0);
+	const minimumCounter =
+		row?.min_part_count === null || row?.min_part_count === undefined
+			? null
+			: Number(row.min_part_count);
+	const maximumCounter =
+		row?.max_part_count === null || row?.max_part_count === undefined
+			? null
+			: Number(row.max_part_count);
+	const partCounterIncrease =
+		minimumCounter === null ||
+		maximumCounter === null ||
+		!Number.isFinite(minimumCounter) ||
+		!Number.isFinite(maximumCounter)
+			? null
+			: Math.max(0, maximumCounter - minimumCounter);
+	const status =
+		machineTelemetryKey === null
+			? "machine_not_assigned"
+			: linkedProductionRunCount > 0
+				? "linked_production_start"
+				: unlinkedPartActivitySamples > 0
+					? "unlinked_part_activity"
+					: "no_part_activity_observed";
+	return {
+		status,
+		linkedProductionRunCount,
+		linkedActualStartTime: isoOrNull(row?.linked_actual_start_time),
+		partActivitySamplesInPlannedWindow,
+		attributedToTargetOperationSamples,
+		unlinkedPartActivitySamples,
+		otherOperationLinkedSamples,
+		partCounterIncrease,
+		firstPartActivityTime: isoOrNull(row?.first_part_activity_time),
+		latestPartActivityTime: isoOrNull(row?.latest_part_activity_time),
+		organizationTelemetryKey: row?.organization_telemetry_key ?? null,
+		machineTelemetryKey,
+		sourceRecords: [
+			"production_runs.scheduled_operation_id",
+			"production_runs.actual_start_time",
+			"part_events.(organization_id,machine_id,sample_time)",
+			"part_events.scheduled_operation_id",
+			"part_events.production_run_id",
+			"part_events.work_order_ref",
+		],
+	};
+}
+
+async function getMissedStartCauseReview(
+	db: DbClient,
+	organizationId: number,
+	scheduledOperationId: number,
+): Promise<MissedStartCauseReview | null> {
+	const [target] = (await db`
+		SELECT
+			assigned_machine_id AS machine_id,
+			planned_start_date,
+			planned_finish_date,
+			transaction_timestamp() AS snapshot_time
+		FROM scheduled_operations
+		WHERE organization_id = ${organizationId}
+			AND id = ${scheduledOperationId}
+	`) as unknown as MissedStartTargetRow[];
+	if (!target?.machine_id) return null;
+
+	const windowEnd =
+		new Date(target.snapshot_time).getTime() < new Date(target.planned_finish_date).getTime()
+			? new Date(target.snapshot_time).toISOString()
+			: new Date(target.planned_finish_date).toISOString();
+	const plannedStart = new Date(target.planned_start_date).toISOString();
+	const [
+		[previousCompleted],
+		pausedRows,
+		downtimeRows,
+		unavailabilityRows,
+		[calendarRow],
+		[operatorRow],
+	] = await Promise.all([
+		db`
+			SELECT
+				so.work_order_ref,
+				so.operation_number,
+				pr.actual_end_time,
+				ROUND(
+					EXTRACT(EPOCH FROM (
+						${plannedStart}::timestamptz - pr.actual_end_time
+					)) / 3600.0,
+					2
+				) AS gap_hours
+			FROM production_runs pr
+			JOIN scheduled_operations so
+				ON so.id = pr.scheduled_operation_id
+				AND so.organization_id = pr.organization_id
+			WHERE pr.organization_id = ${organizationId}
+				AND so.assigned_machine_id = ${target.machine_id}
+				AND so.id <> ${scheduledOperationId}
+				AND pr.status = 'completed'
+				AND pr.actual_start_time < ${plannedStart}::timestamptz
+				AND pr.actual_end_time IS NOT NULL
+			ORDER BY pr.actual_end_time DESC
+			LIMIT 1
+		`,
+		db`
+			SELECT DISTINCT so.work_order_ref
+			FROM production_runs pr
+			JOIN scheduled_operations so
+				ON so.id = pr.scheduled_operation_id
+				AND so.organization_id = pr.organization_id
+			WHERE pr.organization_id = ${organizationId}
+				AND so.assigned_machine_id = ${target.machine_id}
+				AND so.id <> ${scheduledOperationId}
+				AND pr.status = 'paused'
+				AND pr.actual_start_time < ${windowEnd}::timestamptz
+				AND pr.actual_end_time IS NULL
+			ORDER BY so.work_order_ref
+		`,
+		db`
+			SELECT
+				de.id,
+				de.production_run_id,
+				COALESCE(dr.reason, de.description, 'Unclassified downtime') AS reason,
+				ROUND(
+					EXTRACT(EPOCH FROM (
+						LEAST(COALESCE(de.end_time, ${windowEnd}::timestamptz), ${windowEnd}::timestamptz)
+						- GREATEST(de.start_time, ${plannedStart}::timestamptz)
+					)) / 60.0,
+					2
+				) AS overlap_minutes
+			FROM downtime_events de
+			LEFT JOIN downtime_reasons dr
+				ON dr.id = de.reason_id
+				AND dr.organization_id = de.organization_id
+			WHERE de.organization_id = ${organizationId}
+				AND de.machine_id = ${target.machine_id}
+				AND de.start_time < ${windowEnd}::timestamptz
+				AND COALESCE(de.end_time, ${windowEnd}::timestamptz) > ${plannedStart}::timestamptz
+			ORDER BY overlap_minutes DESC
+		`,
+		db`
+			SELECT reason
+			FROM machine_unavailabilities
+			WHERE organization_id = ${organizationId}
+				AND machine_id = ${target.machine_id}
+				AND unavailable_date = (${plannedStart}::timestamptz AT TIME ZONE 'UTC')::date
+		`,
+		db`
+			SELECT
+				hc.timezone,
+				EXISTS (
+					SELECT 1
+					FROM weekly_off_rules wor
+					WHERE wor.calendar_id = hc.id
+						AND wor.weekday = EXTRACT(
+							DOW FROM (${plannedStart}::timestamptz AT TIME ZONE hc.timezone)::date
+						)
+				) AS is_weekly_off,
+				COALESCE((
+					SELECT ARRAY_AGG(hd.name ORDER BY hd.name)
+					FROM holiday_dates hd
+					WHERE hd.calendar_id = hc.id
+						AND hd.date = (${plannedStart}::timestamptz AT TIME ZONE hc.timezone)::date
+				), '{}') AS holiday_names
+			FROM holiday_calendars hc
+			WHERE hc.organization_id = ${organizationId}
+				AND hc.deleted_at IS NULL
+				AND (${plannedStart}::timestamptz AT TIME ZONE hc.timezone)::date
+					BETWEEN hc.effective_from AND hc.effective_to
+			ORDER BY hc.effective_from DESC
+			LIMIT 1
+		`,
+		db`
+			SELECT COUNT(*)::int AS assignment_count
+			FROM machine_operators
+			WHERE organization_id = ${organizationId}
+				AND machine_id = ${target.machine_id}
+				AND assigned_at <= ${plannedStart}::timestamptz
+				AND (unassigned_at IS NULL OR unassigned_at > ${plannedStart}::timestamptz)
+		`,
+	]);
+
+	const normalizedDowntime = downtimeRows.map((row) => ({
+		productionRunId: row.production_run_id === null ? null : Number(row.production_run_id),
+		reason: String(row.reason),
+		minutes: Math.max(0, Number(row.overlap_minutes)),
+	}));
+	const largestDowntime = normalizedDowntime[0];
+	const previousGap =
+		previousCompleted?.gap_hours === null || previousCompleted?.gap_hours === undefined
+			? null
+			: Number(previousCompleted.gap_hours);
+	return {
+		previousCompletedWorkOrderRef: previousCompleted?.work_order_ref
+			? String(previousCompleted.work_order_ref)
+			: null,
+		previousCompletedOperationNumber:
+			previousCompleted?.operation_number === null ||
+			previousCompleted?.operation_number === undefined
+				? null
+				: Number(previousCompleted.operation_number),
+		previousCompletedEndTime: isoOrNull(previousCompleted?.actual_end_time),
+		previousCompletedRunGapHours: previousGap,
+		previousCompletedRunOverranPlannedStart: previousGap !== null && previousGap < 0,
+		openPausedRunCount: pausedRows.length,
+		openPausedWorkOrders: pausedRows.map((row) => String(row.work_order_ref)),
+		machineDowntimeEventCount: normalizedDowntime.length,
+		machineDowntimeMinutes: round(
+			normalizedDowntime.reduce((total, row) => total + row.minutes, 0),
+		),
+		linkedDowntimeEventCount: normalizedDowntime.filter((row) => row.productionRunId !== null)
+			.length,
+		largestDowntimeMinutes: largestDowntime?.minutes ?? null,
+		largestDowntimeReason: largestDowntime?.reason ?? null,
+		plannedStartIsWeeklyOff: Boolean(calendarRow?.is_weekly_off),
+		plannedStartHolidayNames: ((calendarRow?.holiday_names ?? []) as unknown[]).map(String),
+		plannedMachineUnavailabilityReasons: unavailabilityRows.map((row) =>
+			String(row.reason ?? "Unspecified planned unavailability"),
+		),
+		operatorAssignmentCountAtPlannedStart: Number(operatorRow?.assignment_count ?? 0),
+		operatorAttendanceEvidenceAvailable: false,
+		calendarTimezone: calendarRow?.timezone ? String(calendarRow.timezone) : null,
+		sourceRecords: [
+			"production_runs.(scheduled_operation_id,status,actual_start_time,actual_end_time)",
+			"downtime_events.(machine_id,production_run_id,start_time,end_time,reason_id)",
+			"machine_unavailabilities.(machine_id,unavailable_date,reason)",
+			"machine_operators.(machine_id,assigned_at,unassigned_at)",
+			"holiday_calendars.(timezone,effective_from,effective_to)",
+			"weekly_off_rules.(calendar_id,weekday)",
+			"holiday_dates.(calendar_id,date)",
+		],
+	};
+}
+
 async function getCapabilities(db: DbClient): Promise<ExecutionSchemaCapabilities> {
 	const rows = await db`
 		SELECT table_name, column_name
@@ -368,11 +680,59 @@ function buildRelationships(
 	operationNumber: number,
 	cycleFlow: CycleFlowEvidence,
 	provenance: TelemetryProvenanceEvidence,
+	productionLinkage: ProductionLinkageEvidence,
+	_missedStartCauseReview: MissedStartCauseReview | null,
 	pauseReasons: PauseReasonEvidence[],
 	plannerLineage: PlannerLineageEvidence | null,
 	fragmentation: FlowFragmentationEvidence | null,
 ): RelationshipEvidence[] {
 	const relationships: RelationshipEvidence[] = [];
+	if (productionLinkage.status === "unlinked_part_activity") {
+		relationships.push(
+			assertRelationshipEvidence({
+				claimType: "telemetry_provenance",
+				claim: `${productionLinkage.machineTelemetryKey ?? "The assigned machine"} recorded ${productionLinkage.partActivitySamplesInPlannedWindow} part event${
+					productionLinkage.partActivitySamplesInPlannedWindow === 1 ? "" : "s"
+				} in the planned window, but ${productionLinkage.unlinkedPartActivitySamples} lack a production-run and scheduled-operation link.`,
+				evidenceLevel: "recorded",
+				confidence: "high",
+				supportsCausalConclusion: false,
+				provenFacts: [
+					"No production run is linked to this scheduled operation.",
+					`${productionLinkage.unlinkedPartActivitySamples} machine part events have no production-run or scheduled-operation identity.`,
+				],
+				unsupportedConclusion: `The unlinked machine activity belongs to Operation ${operationNumber}.`,
+				limitationReason:
+					"Machine activity proves that the machine produced cycles, but missing run and operation identifiers prevent attribution to this work order.",
+				missingRelationships: [
+					"machine part events to active production run and scheduled operation",
+				],
+				calculation:
+					"Within the operation's planned start-to-finish window, count machine part events and separately count events where both production_run_id and scheduled_operation_id are missing.",
+				inputsUsed: [
+					{
+						label: "part-event samples in planned window",
+						value: productionLinkage.partActivitySamplesInPlannedWindow,
+					},
+					{
+						label: "unlinked part-event samples",
+						value: productionLinkage.unlinkedPartActivitySamples,
+					},
+					{
+						label: "machine part-counter increase",
+						value: productionLinkage.partCounterIncrease,
+					},
+				],
+				sourceRecords: productionLinkage.sourceRecords.map((recordType) => ({
+					recordType,
+					relationship: "production-start and machine-activity linkage check",
+				})),
+				dataQualityIssues: [
+					"machine part activity is present but cannot be attributed to a production run or scheduled operation",
+				],
+			}),
+		);
+	}
 	if (
 		cycleFlow.interpretation === "loss_outside_reported_cycle" &&
 		cycleFlow.unexplainedGapSharePercent !== null &&
@@ -599,7 +959,7 @@ function buildRelationships(
 export const getOperationExecutionEvidence = defineTool({
 	name: "getOperationExecutionEvidence",
 	description:
-		"Builds schema-aware execution evidence: machine-cycle versus part-to-part elapsed time, telemetry boundary provenance, optional direct pause reasons, optional planner lineage, and non-causal flow-fragmentation signals.",
+		"Builds schema-aware execution evidence: linked production starts versus unlinked machine part activity, machine-cycle versus part-to-part elapsed time, telemetry boundary provenance, optional direct pause reasons, optional planner lineage, and non-causal flow-fragmentation signals.",
 	input: v.object({
 		organizationId: v.number(),
 		scheduledOperationId: v.number(),
@@ -611,6 +971,79 @@ export const getOperationExecutionEvidence = defineTool({
 	async run({ input }): Promise<OperationExecutionEvidence> {
 		const db = getDb();
 		const capabilities = await getCapabilities(db);
+		const [productionLinkageRow] = (await db`
+			WITH target AS (
+				SELECT
+					so.id,
+					so.planned_start_date,
+					so.planned_finish_date,
+					o.slug AS organization_telemetry_key,
+					m.name AS machine_telemetry_key
+				FROM scheduled_operations so
+				JOIN organizations o ON o.id = so.organization_id
+				LEFT JOIN machines m
+					ON m.id = so.assigned_machine_id
+					AND m.organization_id = so.organization_id
+				WHERE so.id = ${input.scheduledOperationId}
+					AND so.organization_id = ${input.organizationId}
+			),
+			run_summary AS (
+				SELECT
+					COUNT(pr.id)::int AS linked_run_count,
+					MIN(pr.actual_start_time) AS linked_actual_start_time
+				FROM target
+				LEFT JOIN production_runs pr
+					ON pr.scheduled_operation_id = target.id
+					AND pr.organization_id = ${input.organizationId}
+			),
+			event_summary AS (
+				SELECT
+					COUNT(pe.sample_time)::int AS part_activity_samples,
+					COUNT(pe.sample_time) FILTER (
+						WHERE pe.scheduled_operation_id = target.id
+					)::int AS attributed_target_samples,
+					COUNT(pe.sample_time) FILTER (
+						WHERE pe.scheduled_operation_id IS NULL
+							AND pe.production_run_id IS NULL
+					)::int AS unlinked_part_activity_samples,
+					COUNT(pe.sample_time) FILTER (
+						WHERE pe.scheduled_operation_id IS NOT NULL
+							AND pe.scheduled_operation_id <> target.id
+					)::int AS other_operation_linked_samples,
+					MIN(pe.part_count) AS min_part_count,
+					MAX(pe.part_count) AS max_part_count,
+					MIN(pe.sample_time) AS first_part_activity_time,
+					MAX(pe.sample_time) AS latest_part_activity_time
+				FROM target
+				LEFT JOIN part_events pe
+					ON pe.organization_id = target.organization_telemetry_key
+					AND pe.machine_id = target.machine_telemetry_key
+					AND pe.sample_time >= target.planned_start_date
+					AND pe.sample_time <= LEAST(target.planned_finish_date, transaction_timestamp())
+				GROUP BY target.id
+			)
+			SELECT
+				target.organization_telemetry_key,
+				target.machine_telemetry_key,
+				run_summary.linked_run_count,
+				run_summary.linked_actual_start_time,
+				event_summary.part_activity_samples,
+				event_summary.attributed_target_samples,
+				event_summary.unlinked_part_activity_samples,
+				event_summary.other_operation_linked_samples,
+				event_summary.min_part_count,
+				event_summary.max_part_count,
+				event_summary.first_part_activity_time,
+				event_summary.latest_part_activity_time
+			FROM target
+			CROSS JOIN run_summary
+			CROSS JOIN event_summary
+		`) as unknown as ProductionLinkageRow[];
+		const productionLinkage = summarizeProductionLinkage(productionLinkageRow);
+		const missedStartCauseReview =
+			productionLinkage.status === "linked_production_start"
+				? null
+				: await getMissedStartCauseReview(db, input.organizationId, input.scheduledOperationId);
 		const cycleRows = (await db`
 			WITH ordered AS (
 				SELECT
@@ -738,6 +1171,8 @@ export const getOperationExecutionEvidence = defineTool({
 			input.operationNumber,
 			cycleFlow,
 			telemetryProvenance,
+			productionLinkage,
+			missedStartCauseReview,
 			pauseReasons,
 			plannerLineage,
 			flowFragmentation,
@@ -746,6 +1181,8 @@ export const getOperationExecutionEvidence = defineTool({
 			schemaCapabilities: capabilities,
 			cycleFlow,
 			telemetryProvenance,
+			productionLinkage,
+			missedStartCauseReview,
 			pauseReasons,
 			plannerLineage,
 			flowFragmentation,

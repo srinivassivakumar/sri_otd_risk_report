@@ -1,0 +1,17 @@
+{
+  "model": "codex/gpt-5.6-sol",
+  "narrativesReturned": 2,
+  "llmNarrativesAccepted": 2,
+  "fallbackNarratives": 0,
+  "rejected": [],
+  "narratives": [
+    {
+      "workOrderRef": "20045926",
+      "explanation": "Work order 20045926 is expected to finish about 125.4 hours late. Operation 40 on CNCT-04 is the main delay because it still needs about 31.1 hours of production, even though its planned finish has passed. Its current cycle is 109% slower than comparable completed runs, which suggests the slowdown is larger than normal production variation. Operation 50 comes next in the routing and may inherit this delay if Operation 40 does not finish. The projected finish is 27 Jul 2026, 01:06 UTC. Confidence is high because the calculation uses observed production and cycle-time data."
+    },
+    {
+      "workOrderRef": "20047792",
+      "explanation": "Work order 20047792 is expected to finish about 228.3 hours late. Operation 50 on VMC-25 is the main delay because it still needs about 30 hours of production, even though its planned finish has passed. The projected finish is 24 Jul 2026, 21:00 UTC. Confidence is moderate because at least one remaining-duration estimate uses planned cycle time and no observed cycle time."
+    }
+  ]
+}

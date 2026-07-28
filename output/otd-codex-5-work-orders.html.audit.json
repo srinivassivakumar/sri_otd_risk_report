@@ -1,0 +1,29 @@
+{
+  "model": "codex/gpt-5.6-sol",
+  "narrativesReturned": 5,
+  "llmNarrativesAccepted": 5,
+  "fallbackNarratives": 0,
+  "rejected": [],
+  "narratives": [
+    {
+      "workOrderRef": "20045926",
+      "explanation": "Work order 20045926 is expected to finish about 204.7 hours late. At Operation 40, TURNING on CNCT-04, 52.8% of measured part-to-part elapsed time is outside the machine-reported cycle. The schedule indicates that restoring Operation 40 to plan reduces projected lateness by about 125.1 hours. Operation 50 comes next and may inherit the delay if Operation 40 does not finish. Recorded production proves the slowdown at this operation, while the possible effect on Operation 50 is projected from the routing order."
+    },
+    {
+      "workOrderRef": "20045927",
+      "explanation": "Work order 20045927 is expected to finish about 98.6 hours late. Operation 40, TURNING on CNCT-04, has not started after its planned start. The schedule indicates that restoring Operation 40 to plan reduces projected lateness by about 67.1 hours. Operation 50 comes next and may inherit the delay if Operation 40 does not finish. The estimated finish currently uses the planned cycle time and will update when measured production is recorded."
+    },
+    {
+      "workOrderRef": "20033788",
+      "explanation": "Work order 20033788 is expected to finish about 243.1 hours late. Operation 60, TURNING on CNCT-05, is past plan and is estimated to still need about 25 hours of production after its planned finish. The schedule indicates that restoring Operation 60 to plan reduces projected lateness by about 243.1 hours. The first figure is the total projected delay, while the second is the estimated production still required. No production quantity or measured cycle is recorded, so the remaining-time estimate uses the planned cycle time."
+    },
+    {
+      "workOrderRef": "20033790",
+      "explanation": "Work order 20033790 is expected to finish about 217.1 hours late. Operation 60, TURNING on CNCT-05, is past plan and is estimated to still need about 24 hours of production after its planned finish. The schedule indicates that restoring Operation 60 to plan reduces projected lateness by about 217.1 hours. The first figure is the total projected delay, while the second is the estimated production still required. Some production time records could not be used, so the remaining-time estimate uses the planned cycle time."
+    },
+    {
+      "workOrderRef": "20048104",
+      "explanation": "Work order 20048104 is expected to finish about 173.7 hours late. Operation 40, MILLING on VMC-14, is past plan and is estimated to still need about 1.5 hours of production after its planned finish. The schedule indicates that restoring Operation 40 to plan reduces projected lateness by about 173.7 hours. Watch describes the remaining production shortfall, not the total work-order delay, because the planned completion has already passed. No measured production cycle is recorded, so the remaining-time estimate uses the planned cycle time."
+    }
+  ]
+}

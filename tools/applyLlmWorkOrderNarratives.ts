@@ -86,6 +86,20 @@ export function validateNarrative(
 	if (usedMetricLabels.length > 4) {
 		return "Narrative contains more than four decision-relevant metrics.";
 	}
+	if (
+		evidence.projectedWorkOrderLateHours === null &&
+		/\b(?:expected|projected|forecast)\b[^.!?]{0,80}\b\d+(?:\.\d+)?\s+hours?\s+late\b/i.test(value)
+	) {
+		return "Narrative invents a work-order late-hour total when the projection is unavailable.";
+	}
+	if (
+		evidence.projectedWorkOrderLateHours === null &&
+		!/\b(?:late-hour|delivery-delay|work-order finish)\b[^.!?]{0,100}\b(?:not calculated|cannot be calculated|unavailable|not converted)\b|\b(?:not calculated|cannot be calculated|unavailable)\b[^.!?]{0,100}\b(?:routing|predecessor|parallel)/i.test(
+			value,
+		)
+	) {
+		return "Narrative must explain why the work-order late-hour total is unavailable.";
+	}
 	if (/\b\d+(?:\.\d+)?%\s+slower than (?:the )?historical (?:median|cycle)/i.test(value)) {
 		return "Cycle-duration comparisons must use longer or shorter, not slower.";
 	}
@@ -103,9 +117,28 @@ export function validateNarrative(
 	const referencedWorkOrders = [...value.matchAll(/\bwork order\s+([a-zA-Z0-9_-]+)\b/gi)].map(
 		(match) => match[1] ?? "",
 	);
+	const contentionWorkOrderRefs = evidence.operations.flatMap((operation) =>
+		operation.claims.flatMap((claim) =>
+			Array.isArray(claim.statementData.overlappingWorkOrders)
+				? claim.statementData.overlappingWorkOrders.filter(
+						(workOrderRef): workOrderRef is string => typeof workOrderRef === "string",
+					)
+				: [],
+		),
+	);
+	const briefWorkOrderRefs = [
+		evidence.narrativeBrief.strongestEvidence,
+		evidence.narrativeBrief.consequence,
+	]
+		.filter((text): text is string => Boolean(text))
+		.flatMap((text) =>
+			[...text.matchAll(/\bwork order\s+([a-zA-Z0-9_-]+)\b/gi)].map((match) => match[1] ?? ""),
+		);
 	const allowedWorkOrderRefs = new Set([
 		evidence.workOrderRef,
 		...evidence.narrativeBrief.relatedWorkOrderRefs,
+		...contentionWorkOrderRefs,
+		...briefWorkOrderRefs,
 	]);
 	for (const workOrderRef of referencedWorkOrders) {
 		if (/\d/.test(workOrderRef) && !allowedWorkOrderRefs.has(workOrderRef)) {
@@ -114,7 +147,9 @@ export function validateNarrative(
 	}
 
 	const knownMachines = new Set(evidence.operations.map((operation) => operation.machineName));
-	for (const machine of value.match(/\b(?:VMC|CNC|HMC|MC|Machine)[-_ ]?[A-Za-z0-9-]+\b/g) ?? []) {
+	for (const machine of value.match(
+		/\b(?:(?:VMC|CNC|HMC|MC)[-_ ]?[A-Za-z0-9-]+|Machine[-_ ]?[A-Za-z-]*\d[A-Za-z0-9-]*)\b/g,
+	) ?? []) {
 		if (![...knownMachines].some((known) => known.toLowerCase() === machine.toLowerCase())) {
 			return `Narrative references unsupported machine ${machine}.`;
 		}
@@ -158,8 +193,8 @@ export function validateNarrative(
 	}
 
 	const sentences = sentenceCount(value);
-	if (sentences < 3 || sentences > 6) {
-		return "Narrative must contain three to six complete sentences.";
+	if (sentences < 3 || sentences > 7) {
+		return "Narrative must contain three to seven complete sentences.";
 	}
 	const diagnosis = evidence.riskDiagnosis;
 	if (diagnosis.primaryRiskNature === "measured_execution") {

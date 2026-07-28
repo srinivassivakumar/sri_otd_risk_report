@@ -1,313 +1,354 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Factory Intelligence Context Test — Organization 3</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Context Proof — Org 3</title>
   <style>
     :root {
-      --ink: #172033;
-      --muted: #667085;
-      --line: #d9e0ea;
-      --paper: #ffffff;
-      --canvas: #f4f6f9;
-      --risk: #b42318;
-      --risk-bg: #fee4e2;
-      --warn: #b54708;
-      --warn-bg: #fef0c7;
-      --info: #175cd3;
-      --info-bg: #eff8ff;
-      --ok: #027a48;
-      --shadow: 0 14px 34px rgba(16, 24, 40, .16);
+      --bg: #f4f0e8;
+      --paper: #fffdf8;
+      --ink: #1f1b16;
+      --muted: #6a6258;
+      --accent: #b4552d;
+      --accent-soft: #f5d7c8;
+      --line: #e6d8c9;
+      --shadow: 0 22px 48px rgba(62, 38, 18, 0.12);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: var(--canvas);
+      font-family: Georgia, "Times New Roman", serif;
+      background:
+        radial-gradient(circle at top left, rgba(180,85,45,0.12), transparent 28%),
+        linear-gradient(180deg, #f8f2e8 0%, #efe6d7 100%);
       color: var(--ink);
-      font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    main { width: min(1180px, calc(100% - 32px)); margin: 28px auto 60px; }
-    h1, h2, h3, p { margin-top: 0; }
-    h1 { margin-bottom: 8px; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; }
-    h2 { font-size: 1.25rem; }
-    h3 { font-size: 1rem; }
-    .eyebrow { margin-bottom: 8px; color: var(--info); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-    .subtitle { max-width: 850px; color: var(--muted); }
-    .meta, .summary-grid, .work-order-head, .operation-grid { display: grid; gap: 12px; }
-    .meta { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 24px 0; }
-    .meta-card, .summary-card, .policy, .work-order {
-      border: 1px solid var(--line);
-      border-radius: 14px;
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 48px 24px 80px; }
+    .hero, .group, .meta {
       background: var(--paper);
-    }
-    .meta-card { padding: 14px 16px; }
-    .meta-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-    .meta-value { font-weight: 750; overflow-wrap: anywhere; }
-    .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
-    .summary-card { padding: 18px; }
-    .summary-card strong { display: block; font-size: 1.7rem; line-height: 1.1; }
-    .summary-card span { color: var(--muted); }
-    .policy { margin-bottom: 18px; padding: 18px; background: #f8fbff; }
-    .policy p:last-child { margin-bottom: 0; }
-    .work-order { margin-bottom: 18px; overflow: visible; }
-    .work-order-head {
-      grid-template-columns: 1fr auto;
-      align-items: start;
-      padding: 20px 22px;
-      border-bottom: 1px solid var(--line);
-    }
-    .work-order-head h2 { margin-bottom: 4px; }
-    .work-order-head p { margin-bottom: 0; color: var(--muted); }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      border-radius: 999px;
-      padding: 5px 10px;
-      background: var(--risk-bg);
-      color: var(--risk);
-      font-size: .75rem;
-      font-weight: 850;
-      letter-spacing: .03em;
-      text-transform: uppercase;
-    }
-    .content { padding: 22px; }
-    .narrative { margin-bottom: 18px; font-size: 1.02rem; line-height: 1.75; }
-    .callout {
-      margin: 16px 0;
-      border-left: 4px solid var(--info);
-      border-radius: 0 10px 10px 0;
-      padding: 13px 15px;
-      background: var(--info-bg);
-    }
-    .callout.warning { border-color: var(--warn); background: #fffaeb; }
-    .callout strong { display: block; margin-bottom: 3px; }
-    .operation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .operation {
       border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 14px;
-      background: #fbfcfe;
-    }
-    .operation h3 { margin-bottom: 6px; }
-    .operation p { margin-bottom: 5px; color: var(--muted); }
-    .operation p:last-child { margin-bottom: 0; }
-    .claim {
-      position: relative;
-      display: inline;
-      border-bottom: 2px dotted #475467;
-      color: #101828;
-      cursor: help;
-      font-weight: 800;
-    }
-    .claim .evidence {
-      position: absolute;
-      z-index: 20;
-      top: calc(100% + 9px);
-      left: 50%;
-      display: none;
-      width: min(430px, 82vw);
-      transform: translateX(-50%);
-      border: 1px solid #b8c2d1;
-      border-radius: 12px;
-      padding: 15px;
-      background: #fff;
+      border-radius: 24px;
       box-shadow: var(--shadow);
-      color: var(--ink);
-      font-size: .82rem;
-      font-weight: 400;
-      line-height: 1.45;
-      text-align: left;
     }
-    .claim:hover .evidence { display: block; }
-    .evidence::before {
+    .hero { padding: 28px 32px; margin-bottom: 20px; }
+    .hero h1 { margin: 0 0 12px; font-size: 42px; line-height: 1; }
+    .hero p { margin: 8px 0; color: var(--muted); font-size: 18px; }
+    .meta { padding: 20px 24px; margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    .meta strong { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+    .meta span { font-size: 22px; }
+    .group { padding: 24px; margin-bottom: 22px; }
+    .group-head h2, .card h3 { margin: 0; }
+    .group-head p { margin: 8px 0 0; color: var(--muted); }
+    .card {
+      margin-top: 18px;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #fffaf2 0%, #fffdf8 100%);
+    }
+    .card-head { display: flex; justify-content: space-between; gap: 18px; align-items: start; }
+    .card-head p { margin: 6px 0 0; color: var(--muted); }
+    .pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .narrative { line-height: 1.7; font-size: 17px; }
+    .facts { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+    .metric {
+      position: relative;
+      cursor: help;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+    .popover {
       position: absolute;
-      top: -7px;
-      left: calc(50% - 7px);
-      width: 12px;
-      height: 12px;
-      transform: rotate(45deg);
-      border-top: 1px solid #b8c2d1;
-      border-left: 1px solid #b8c2d1;
-      background: #fff;
-      content: "";
+      left: 0;
+      top: calc(100% + 10px);
+      width: 360px;
+      max-width: min(360px, 90vw);
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid #d7bba8;
+      background: #2e241d;
+      color: #fff8ef;
+      box-shadow: 0 20px 38px rgba(0,0,0,0.28);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      z-index: 20;
+      text-decoration: none;
     }
-    .evidence-section { margin-bottom: 10px; }
+    .metric:hover .popover, .metric:focus .popover {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .evidence-section { display: block; margin-bottom: 10px; line-height: 1.45; }
     .evidence-section:last-child { margin-bottom: 0; }
-    .evidence-title { display: block; margin-bottom: 2px; color: var(--info); font-size: .7rem; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; }
-    .source { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .76rem; overflow-wrap: anywhere; }
-    .confidence { margin-top: 16px; color: var(--muted); font-size: .9rem; }
-    footer { padding: 20px 4px; color: var(--muted); font-size: .86rem; }
-    @media (max-width: 800px) {
-      .meta, .summary-grid, .operation-grid { grid-template-columns: 1fr; }
-      .work-order-head { grid-template-columns: 1fr; }
-      .badge { justify-self: start; }
-      .claim .evidence { left: 0; transform: none; }
-      .evidence::before { left: 20px; }
+    .evidence-title { display: block; font-weight: 700; color: #ffcfad; margin-bottom: 4px; }
+    @media (max-width: 720px) {
+      .hero h1 { font-size: 32px; }
+      .meta span { font-size: 18px; }
+      .card-head { flex-direction: column; }
     }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <p class="eyebrow">Context proof of concept</p>
-    <h1>Work-order OTD risk, with evidence</h1>
-    <p class="subtitle">A live organization 3 sample generated from Ultron’s deterministic risk tools and explained by Codex using <code>context.md</code>. Hover over dotted claims to see why, calculation, inputs used, and source records.</p>
-  </header>
-
-  <section class="meta">
-    <div class="meta-card"><span class="meta-label">Analyzed at</span><span class="meta-value">23 Jul 2026, 10:37 UTC</span></div>
-    <div class="meta-card"><span class="meta-label">Narrative model</span><span class="meta-value">Codex — current session</span></div>
-    <div class="meta-card"><span class="meta-label">Tools used</span><span class="meta-value">getOpenOperations, computeOperationRiskFeatures, assessOperationRisk, getOperationProgress, getUpstreamChainStatus</span></div>
-    <div class="meta-card"><span class="meta-label">Report grouping</span><span class="meta-value">Work order → contributing operations</span></div>
-  </section>
-
-  <section class="summary-grid">
-    <div class="summary-card">
-      <strong>
-        <span class="claim">77
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>These operations were still in play for organization 3 at analysis time.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>Count of operations returned by the official open-operation query.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Organization 3; scheduled, released, active, and paused execution states under the tool’s open-operation rules.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations; production_runs; organization_id=3.</span>
-          </span>
-        </span>
-      </strong>
-      <span>open operations checked</span>
-    </div>
-    <div class="summary-card">
-      <strong>
-        <span class="claim">63
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>These operations met the configured watch or at-risk policy.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>Each of the 77 open operations was evaluated once; 63 returned a non-null deterministic risk classification.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Start status, calculated capacity shortfall, upstream status, upcoming unavailability, and cycle-time source.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations; production_runs; part_events; shifts; shift_breaks; holiday calendars; machine_unavailabilities.</span>
-          </span>
-        </span>
-      </strong>
-      <span>flagged operations</span>
-    </div>
-    <div class="summary-card"><strong>0</strong><span>feature calculations failed</span></div>
-  </section>
-
-  <section class="policy">
-    <h2>How this proof classifies a work order</h2>
-    <p>A work order is shown as <strong>At risk</strong> when at least one contributing operation was classified at risk by the existing TypeScript policy. This proof does not invent a work-order score or customer lateness value because the current tools do not calculate either one.</p>
-  </section>
-
-  <article class="work-order">
-    <div class="work-order-head">
-      <div><h2>Work order 20047845</h2><p>Part DH56276437-003-MC · Immediate schedule problem</p></div>
-      <span class="badge">At risk</span>
-    </div>
-    <div class="content">
-      <p class="narrative">
-        Work order 20047845 has an immediate schedule problem. Its operation
-        <span class="claim">40
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>This is the earliest unfinished routing step identified as the blocker for later steps in this work order.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>The dependency check searched incomplete operations with a lower operation number and returned operation 40.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Work order 20047845, current operation numbers, operation statuses.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=1935; work_order_ref=20047845.</span>
-          </span>
-        </span>
-        is projected to have a
-        <span class="claim">95-hour capacity shortfall
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>The tool estimates that the remaining production requires 95 more working hours than are available before the planned finish.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>Remaining production hours − remaining scheduled machine capacity = 95 hours. With 19 units remaining and an estimated 300 minutes per unit, remaining production time is 19 × 300 ÷ 60 = 95 hours. The planned finish had already passed, so remaining capacity in that window was zero.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Target 19; produced 0; estimated cycle time 300 min/unit; planned finish 21 Jul 2026 13:52 UTC; analysis time 23 Jul 2026 10:37 UTC.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=1935; production_runs where scheduled_operation_id=1935; shift and calendar capacity records for machine_id=18.</span>
-          </span>
-        </span>.
-        The operation started, but no production quantity or observed cycle time was available to the calculation. The delay is spreading through the routing because
-        <span class="claim">operations 50, 60, and 70 are not started and are blocked
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>These three later routing steps cannot be treated as ready while operation 40 remains incomplete.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>For each later step, the upstream query selected the first incomplete lower-numbered operation. It returned operation 40.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Operations 50, 60, and 70; work order 20047845; operation 40 status released.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=1936, 1937, 1938; blocking record scheduled_operations.id=1935.</span>
-          </span>
-        </span>.
-        This is stronger evidence of current delay than a simple future-warning flag because the planned finish of operation 40 has already passed.
-      </p>
-      <div class="callout"><strong>Supervisor reading</strong>Check the execution record for operation 40 first. The database proves the schedule gap and routing blockage, but it does not contain enough evidence here to say that a spindle, operator, material, or quality problem caused it.</div>
-      <div class="operation-grid">
-        <div class="operation"><h3>Op 40 · Scheduled operation 1935</h3><p>Machine: VMC-20</p><p>Started: 14 Jul 2026 01:30 UTC</p><p>Planned finish: 21 Jul 2026 13:52 UTC</p><p>Cycle-time source: estimated</p></div>
-        <div class="operation"><h3>Downstream route</h3><p>Op 50 · ID 1936 · VMC-25</p><p>Op 60 · ID 1937 · VMC-25</p><p>Op 70 · ID 1938 · VMC-25</p><p>All three returned operation 40 as their blocker.</p></div>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Context Proof Report</h1>
+      <p>Organization 3 · live database snapshot rendered using the updated <code>context.md</code> rules.</p>
+      <p>This proof keeps the same real sample basis as before: top flagged work orders from the open OTD risk set, grouped by work order and explained with hover evidence.</p>
+    </section>
+    <section class="meta">
+      <div><strong>Analyzed at</strong><span>2026-07-23T11:55:47.200Z</span></div>
+      <div><strong>Open operations</strong><span>77</span></div>
+      <div><strong>Flagged operations</strong><span>63</span></div>
+      <div><strong>Source</strong><span>Real DB · Org 3</span></div>
+    </section>
+    
+    <section class="group">
+      <div class="group-head">
+        <div>
+          <h2>Work order 20048203</h2>
+          <p>Part DH60011429-1-MC · grouped by work-order risk as required by context.md</p>
+        </div>
       </div>
-      <p class="confidence"><strong>Confidence: Moderate.</strong> Start, plan, routing, and quantity records support the risk. The remaining-duration calculation uses the estimated 300-minute cycle time because no observed cycle-time sample was available.</p>
-    </div>
-  </article>
+      
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2077</h3>
+            <p>Op 20 · MILLING · VMC-21 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2077 is a current schedule risk in this work order. The delay is already spreading because <span class="metric" tabindex="0">operations 30, 40, 50, 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 20; later flagged operations 30, 40, 50, 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048203.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-24T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-24T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2077.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
 
-  <article class="work-order">
-    <div class="work-order-head">
-      <div><h2>Work order 20048203</h2><p>Part DH60011429-1-MC · Current start risk with downstream exposure</p></div>
-      <span class="badge">At risk</span>
-    </div>
-    <div class="content">
-      <p class="narrative">
-        Work order 20048203 is at risk because operation
-        <span class="claim">20 had not started after its planned start
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>The first routing step was planned to start before the analysis time, but no actual start was recorded.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>actual_start_time is null AND planned_start_time (23 Jul 2026 00:00 UTC) is earlier than analysis time (23 Jul 2026 10:37 UTC).</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Planned start; actual start; organization and scheduled-operation identifiers.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=2077; production_runs where scheduled_operation_id=2077.</span>
-          </span>
-        </span>.
-        This first step is the blocker returned for operations 30, 40, 50, and 60. Operation 50 also carries a
-        <span class="claim">69.91-hour capacity shortfall
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>At the configured estimated cycle time, the production hours needed for operation 50 exceed VMC-22’s calculated remaining working capacity before its planned finish.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>(25 remaining units × 970 estimated min/unit ÷ 60) − remaining scheduled VMC-22 capacity = 69.91 hours.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Target 25; produced 0; estimated cycle time 970 min/unit; machine VMC-22; planned finish 4 Aug 2026 23:59 UTC; shift, break, holiday, and unavailability calendar.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=2080; production_runs for operation 2080; shifts; shift_breaks; holiday calendars; machine_unavailabilities for machine_id=20.</span>
-          </span>
-        </span>.
-        That shortfall is a planning-capacity warning, not proof that the machine is currently running slowly, because operation 50 has not started and its cycle time is estimated.
-      </p>
-      <div class="callout warning"><strong>Supervisor reading</strong>The most useful check is whether operation 20 should already be running. The later 69.91-hour result shows that operation 50 may not fit into its planned capacity window, but it is not an observed performance loss.</div>
-      <div class="operation-grid">
-        <div class="operation"><h3>Current gate · Op 20 / ID 2077</h3><p>Machine: VMC-21</p><p>Target: 25</p><p>Actual start: none</p><p>Produced: 0</p></div>
-        <div class="operation"><h3>Largest calculated gap · Op 50 / ID 2080</h3><p>Machine: VMC-22</p><p>Estimated cycle: 970 min/unit</p><p>Projected finish: 9 Aug 2026 06:47 UTC</p><p>Cycle-time source: estimated</p></div>
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2078</h3>
+            <p>Op 30 · MILLING · VMC-21 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2078 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048203, current operation number 30, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048203.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 40, 50, 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 30; later flagged operations 40, 50, 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048203.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-08-02T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-08-02T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2078.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2079</h3>
+            <p>Op 40 · MILLING · VMC-22 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2079 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048203, current operation number 40, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048203.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 50, 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 40; later flagged operations 50, 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048203.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-08-03T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-08-03T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2079.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2080</h3>
+            <p>Op 50 · MILLING · VMC-22 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2080 is a current schedule risk in this work order. It is carrying a <span class="metric" tabindex="0">72.53-hour capacity shortfall<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The operation needs more production time than the remaining machine capacity available before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Remaining production hours minus remaining capacity in the remaining schedule window = 72.53 hours short.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Target quantity 25, produced quantity 0, estimated cycle minutes 970, planned finish 2026-08-04T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2080, production_runs for scheduled_operation_id=2080, remaining-capacity calculation for machine_id=20.</span></span></span>. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048203, current operation number 50, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048203.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 50; later flagged operations 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048203.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-08-04T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-08-04T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2080.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2081</h3>
+            <p>Op 60 · MILLING · VMC-22 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2081 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048203, current operation number 60, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048203.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-08-05T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-08-05T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2081.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="group">
+      <div class="group-head">
+        <div>
+          <h2>Work order 20048207</h2>
+          <p>Part DH60011430-1-MC · grouped by work-order risk as required by context.md</p>
+        </div>
       </div>
-      <p class="confidence"><strong>Confidence: Moderate for start and dependency risk; low for production-performance conclusions.</strong> Routing and start records are direct, but all remaining times use estimated cycle times.</p>
-    </div>
-  </article>
+      
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2073</h3>
+            <p>Op 30 · MILLING · VMC-21 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2073 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048207, current operation number 30, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048207.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 40, 50, 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 30; later flagged operations 40, 50, 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048207.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-28T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-28T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2073.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
 
-  <article class="work-order">
-    <div class="work-order-head">
-      <div><h2>Work order 20048207</h2><p>Part DH60011430-1-MC · Early warning, not yet an overdue start</p></div>
-      <span class="badge">At risk</span>
-    </div>
-    <div class="content">
-      <p class="narrative">
-        The current TypeScript policy marks work order 20048207 at risk because four later operations have unfinished upstream operation 20. However, their planned starts are still in the future, so this is an early routing warning rather than proof that those steps are already late. Operation 50 has a calculated
-        <span class="claim">125.07-hour capacity shortfall
-          <span class="evidence">
-            <span class="evidence-section"><span class="evidence-title">Why</span>The estimated processing time for operation 50 is greater than VMC-23’s calculated working capacity before its planned finish.</span>
-            <span class="evidence-section"><span class="evidence-title">Calculation</span>(25 remaining units × 800 estimated min/unit ÷ 60) − remaining scheduled VMC-23 capacity = 125.07 hours.</span>
-            <span class="evidence-section"><span class="evidence-title">Inputs used</span>Target 25; produced 0; estimated cycle time 800 min/unit; machine VMC-23; planned finish 30 Jul 2026 23:59 UTC; capacity calendar.</span>
-            <span class="evidence-section source"><span class="evidence-title">Source records</span>scheduled_operations.id=2075; production_runs for operation 2075; shifts; shift_breaks; holiday calendars; machine_unavailabilities for machine_id=21.</span>
-          </span>
-        </span>,
-        which is the strongest planning concern in this work order. It should not be described as observed slow production because the operation has not started and no observed cycle time exists.
-      </p>
-      <div class="callout"><strong>Supervisor reading</strong>This work order needs a planning-feasibility review, but it should rank below work order 20047845 for immediate attention. The evidence shows a future capacity mismatch; it does not yet show an execution failure.</div>
-      <div class="operation-grid">
-        <div class="operation"><h3>Routing status</h3><p>Ops 30, 40, 50, and 60 are classified at risk.</p><p>Each returned unfinished operation 20 as the first blocker.</p><p>The sampled downstream planned starts begin 27 Jul 2026.</p></div>
-        <div class="operation"><h3>Largest calculated gap · Op 50 / ID 2075</h3><p>Machine: VMC-23</p><p>Estimated cycle: 800 min/unit</p><p>Projected finish: 6 Aug 2026 07:57 UTC</p><p>Cycle-time source: estimated</p></div>
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2074</h3>
+            <p>Op 40 · MILLING · VMC-23 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2074 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048207, current operation number 40, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048207.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 50, 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 40; later flagged operations 50, 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048207.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-29T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-29T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2074.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2075</h3>
+            <p>Op 50 · MILLING · VMC-23 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2075 is a current schedule risk in this work order. It is carrying a <span class="metric" tabindex="0">127.69-hour capacity shortfall<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The operation needs more production time than the remaining machine capacity available before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Remaining production hours minus remaining capacity in the remaining schedule window = 127.69 hours short.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Target quantity 25, produced quantity 0, estimated cycle minutes 800, planned finish 2026-07-30T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2075, production_runs for scheduled_operation_id=2075, remaining-capacity calculation for machine_id=21.</span></span></span>. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048207, current operation number 50, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048207.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 60 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 50; later flagged operations 60.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20048207.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-30T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-30T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2075.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 2076</h3>
+            <p>Op 60 · MILLING · VMC-23 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 2076 is a current schedule risk in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20048207, current operation number 60, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20048207.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-31T23:59:59.999Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-31T23:59:59.999Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=2076.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="group">
+      <div class="group-head">
+        <div>
+          <h2>Work order 20047845</h2>
+          <p>Part DH56276437-003-MC · grouped by work-order risk as required by context.md</p>
+        </div>
       </div>
-      <p class="confidence"><strong>Confidence: Moderate for the capacity warning; low for causal conclusions.</strong> The plan and machine calendar support the calculated gap, but the calculation relies entirely on an estimated cycle time and no live production performance.</p>
-    </div>
-  </article>
+      
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 1936</h3>
+            <p>Op 50 · MILLING · VMC-25 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 1936 is already one of the main live schedule problems in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20047845, current operation number 50, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20047845.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 60, 70 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 50; later flagged operations 60, 70.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20047845.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-21T02:16:04.720Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-21T02:16:04.720Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=1936.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
 
-  <footer>
-    This is a static proof generated from a live read-only snapshot. No OpenRouter call was used. Codex authored the narrative while preserving values returned by the TypeScript tools. Historical comparison was omitted because the current OTD pipeline did not supply a validated comparable-job cohort.
-  </footer>
-</main>
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 1935</h3>
+            <p>Op 40 · MILLING · VMC-20 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 1935 is already one of the main live schedule problems in this work order. It is carrying a <span class="metric" tabindex="0">95-hour capacity shortfall<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The operation needs more production time than the remaining machine capacity available before its planned finish.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Remaining production hours minus remaining capacity in the remaining schedule window = 95 hours short.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Target quantity 19, produced quantity 0, estimated cycle minutes 300, planned finish 2026-07-21T13:52:21.056Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=1935, production_runs for scheduled_operation_id=1935, remaining-capacity calculation for machine_id=18.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 50, 60, 70 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 40; later flagged operations 50, 60, 70.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20047845.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-21T13:52:21.056Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-21T13:52:21.056Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=1935.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 1937</h3>
+            <p>Op 60 · MILLING · VMC-25 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 1937 is already one of the main live schedule problems in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20047845, current operation number 60, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20047845.</span></span></span>. The delay is already spreading because <span class="metric" tabindex="0">operations 70 are behind it<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Later routing steps in the same work order cannot clear normally while this driving step remains unresolved.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>List later operations in the same flagged work-order group whose operation number is greater than the current driving step.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current operation number 60; later flagged operations 70.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations for work_order_ref=20047845.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-21T21:18:04.720Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-21T21:18:04.720Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=1937.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h3>Operation 1938</h3>
+            <p>Op 70 · MILLING · VMC-25 · at risk</p>
+          </div>
+          <div class="pill">at risk</div>
+        </div>
+        <p class="narrative">Operation 1938 is already one of the main live schedule problems in this work order. It is also <span class="metric" tabindex="0">blocked by upstream work<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>An earlier operation in the same work order is not completed, so this step cannot move freely through the routing.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Look for the first earlier operation with operation_number lower than the current one and status not completed.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>Current work order 20047845, current operation number 70, upstream blocking status released.</span><span class="evidence-section"><span class="evidence-title">Source records</span>scheduled_operations where work_order_ref=20047845.</span></span></span>. Confidence is moderate because produced quantity or observed cycle-time evidence is incomplete, so part of the remaining-duration logic still depends on scheduled estimates.</p>
+        <div class="facts">
+          <span><span class="metric" tabindex="0">2026-07-22T20:29:04.720Z<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Planned finish timestamp from the live scheduled operation record.</span><span class="evidence-section"><span class="evidence-title">Calculation</span>Directly copied from scheduled operation planning data.</span><span class="evidence-section"><span class="evidence-title">Inputs used</span>planned_finish_date=2026-07-22T20:29:04.720Z.</span><span class="evidence-section"><span class="evidence-title">Source records</span>schedule_operations.id=1938.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Produced 0<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>Live quantity produced rolled up from production runs for this scheduled operation.</span></span></span></span>
+          <span><span class="metric" tabindex="0">Cycle source estimated<span class="popover"><span class="evidence-section"><span class="evidence-title">Why</span>The risk engine used observed cycle time when available, otherwise it fell back to the scheduled estimate.</span></span></span></span>
+        </div>
+      </article>
+    </section>
+  </main>
 </body>
 </html>

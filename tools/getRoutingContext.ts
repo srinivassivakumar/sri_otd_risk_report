@@ -73,6 +73,7 @@ function toRoutingOperation(row: RoutingRow): RoutingOperation {
 export function buildRoutingContext(
 	operations: RoutingOperation[],
 	currentOperationNumber: number,
+	asOf = new Date(),
 ): RoutingContext {
 	const sorted = operations.toSorted((a, b) => a.operationNumber - b.operationNumber);
 	const current = sorted.find((operation) => operation.operationNumber === currentOperationNumber);
@@ -82,9 +83,25 @@ export function buildRoutingContext(
 	const downstreamOperations = sorted.filter(
 		(operation) => operation.operationNumber > currentOperationNumber,
 	);
-	const blockingUpstreamOperations = upstreamOperations.filter(
-		(operation) => operation.status !== "completed" && operation.status !== "cancelled",
-	);
+	const currentHasStarted =
+		current !== undefined &&
+		((current.actualStartTime !== null && current.actualStartTime !== undefined) ||
+			(current.quantityProduced ?? 0) > 0);
+	const currentStartIsDue =
+		current?.plannedStartDate === undefined ||
+		new Date(current.plannedStartDate).getTime() <= asOf.getTime();
+	const blockingUpstreamOperations = upstreamOperations.filter((operation) => {
+		if (operation.status === "completed" || operation.status === "cancelled") return false;
+		const confirmed =
+			current?.confirmedPredecessorIds?.includes(operation.scheduledOperationId) ?? false;
+		if (!currentHasStarted && !currentStartIsDue) return false;
+		if (confirmed) return true;
+		if (!operation.plannedFinishDate || !current?.plannedStartDate) return false;
+		return (
+			new Date(operation.plannedFinishDate).getTime() <=
+			new Date(current.plannedStartDate).getTime()
+		);
+	});
 	const openDownstreamOperations = downstreamOperations.filter(
 		(operation) => operation.status !== "completed" && operation.status !== "cancelled",
 	);

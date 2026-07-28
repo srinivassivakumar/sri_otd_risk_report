@@ -73,7 +73,6 @@ export function buildWorkOrderImpact(
 		finishMs: number;
 		operations: WorkOrderProjectedOperation[];
 	} {
-		let previousFinishMs = Number.NEGATIVE_INFINITY;
 		const projectedOperations: WorkOrderProjectedOperation[] = [];
 		for (const operation of ordered) {
 			const plannedFinishMs = new Date(operation.plannedFinishDate).getTime();
@@ -92,19 +91,16 @@ export function buildWorkOrderImpact(
 				standaloneFinishMs = plannedFinishMs;
 			}
 
-			const projectedStartMs = Math.max(plannedStartMs, previousFinishMs);
-			const finishFromSequenceMs = projectedStartMs + plannedDurationMs;
-			const projectedFinishMs = Math.max(standaloneFinishMs, finishFromSequenceMs);
+			const projectedFinishMs = Math.max(plannedFinishMs, standaloneFinishMs);
 			projectedOperations.push({
 				scheduledOperationId: operation.scheduledOperationId,
 				operationNumber: operation.operationNumber,
-				projectedStartDate: new Date(projectedStartMs).toISOString(),
+				projectedStartDate: new Date(plannedStartMs).toISOString(),
 				projectedFinishDate: new Date(projectedFinishMs).toISOString(),
 				propagatedDelayHours: roundToTwoDecimals(
 					Math.max(0, (projectedFinishMs - plannedFinishMs) / 3_600_000),
 				),
 			});
-			previousFinishMs = projectedFinishMs;
 		}
 		return {
 			finishMs: Math.max(
@@ -119,34 +115,50 @@ export function buildWorkOrderImpact(
 	const currentProjection = project(null);
 	const contributionByOperation = ordered.map((operation) => {
 		const counterfactual = project(operation.scheduledOperationId);
+		const projectedOperation = currentProjection.operations.find(
+			(candidate) => candidate.scheduledOperationId === operation.scheduledOperationId,
+		);
+		const rawImpactHours = roundToTwoDecimals(
+			Math.max(0, (currentProjection.finishMs - counterfactual.finishMs) / 3_600_000),
+		);
+		const impactHours =
+			operation.hoursShort !== null && operation.hoursShort > 0
+				? Math.min(rawImpactHours, operation.hoursShort)
+				: rawImpactHours;
 		return {
 			scheduledOperationId: operation.scheduledOperationId,
 			operationNumber: operation.operationNumber,
-			impactHours: roundToTwoDecimals(
-				Math.max(0, (currentProjection.finishMs - counterfactual.finishMs) / 3_600_000),
-			),
+			impactHours: roundToTwoDecimals(impactHours),
 			hoursShort: operation.hoursShort ?? 0,
+			localDelayHours: projectedOperation?.propagatedDelayHours ?? 0,
 			currentProjectedFinishDate: new Date(currentProjection.finishMs).toISOString(),
 			restoredToPlanFinishDate: new Date(counterfactual.finishMs).toISOString(),
 		};
 	});
 	const drivingOperation = contributionByOperation.toSorted((a, b) => {
 		if (a.impactHours !== b.impactHours) return b.impactHours - a.impactHours;
+		if (a.localDelayHours !== b.localDelayHours) return b.localDelayHours - a.localDelayHours;
 		if (a.hoursShort !== b.hoursShort) return b.hoursShort - a.hoursShort;
 		return a.operationNumber - b.operationNumber;
 	})[0];
-	const projectedFinish = Number.isFinite(currentProjection.finishMs)
+	const independentProjectedFinish = Number.isFinite(currentProjection.finishMs)
 		? new Date(currentProjection.finishMs).toISOString()
 		: null;
-	const projectedWorkOrderLateHours =
-		plannedFinish && projectedFinish
+	const independentLateHours =
+		plannedFinish && independentProjectedFinish
 			? roundToTwoDecimals(
 					Math.max(
 						0,
-						(new Date(projectedFinish).getTime() - new Date(plannedFinish).getTime()) / 3_600_000,
+						(new Date(independentProjectedFinish).getTime() - new Date(plannedFinish).getTime()) /
+							3_600_000,
 					),
 				)
 			: null;
+	const hasFlaggedOperation = operations.some((operation) => operation.severity !== undefined);
+	const projectionUnavailable =
+		independentLateHours !== null && independentLateHours === 0 && hasFlaggedOperation;
+	const projectedFinish = projectionUnavailable ? null : independentProjectedFinish;
+	const projectedWorkOrderLateHours = projectionUnavailable ? null : independentLateHours;
 
 	return {
 		workOrderRef,
@@ -157,8 +169,8 @@ export function buildWorkOrderImpact(
 		projectedWorkOrderLateHours,
 		flaggedOperationCount: operations.filter((operation) => operation.severity !== undefined)
 			.length,
-		routingBasis: "operation sequence",
-		relationshipStrength: "inferred",
+		routingBasis: "unavailable",
+		relationshipStrength: "none",
 		projectedOperations: currentProjection.operations,
 		delayBreakdown: null,
 		counterfactualContributions: contributionByOperation.map((operation) => ({
